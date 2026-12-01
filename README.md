@@ -53,10 +53,10 @@ If the function env vars are missing, the form returns a clear error and surface
 
 ## Deploying to Netlify
 
-This project is self-contained in its own folder and ships a `netlify.toml`.
+This is a standalone repository with a `netlify.toml` at the root.
 
 1. Create a new Netlify site from this repository.
-2. Set **Base directory** to `heritage-capital`.
+2. Leave **Base directory** blank (the repo root is the project).
 3. Build command and publish directory come from `netlify.toml` (`npm ci && npm run build` → `dist`).
 4. Add the function env vars above under **Site settings → Environment variables**.
 5. Deploy. SPA deep links (e.g. `/investments/stocks`) are handled by the `/*` → `index.html` rewrite.
