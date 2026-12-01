@@ -6,7 +6,8 @@ import { PageHero } from '../components/PageHero'
 import { ProductGrid } from '../components/ProductGrid'
 import { RateTable } from '../components/RateTable'
 import { SectionHeading } from '../components/SectionHeading'
-import { loanProducts, responsibleLending } from '../data/site'
+import { useContent } from '../context/contentStore'
+import { responsibleLending } from '../data/site'
 import type { FeatureItem } from '../data/site'
 
 const applicationSteps: FeatureItem[] = [
@@ -28,6 +29,7 @@ const applicationSteps: FeatureItem[] = [
 ]
 
 export function Loans() {
+  const { loanProducts } = useContent()
   return (
     <>
       <PageHero

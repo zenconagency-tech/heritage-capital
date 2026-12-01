@@ -11,14 +11,14 @@ export function Terms() {
           title: 'Acceptance of terms',
           paragraphs: [
             'By using this site, you agree to these terms and to use the site only for lawful purposes. If you do not agree, please do not use the site.',
-            'This site is an illustrative demo. No account, deposit, loan, or investment product is offered through this experience.',
+            'Use of this site does not, by itself, create a customer, account, or advisory relationship. Any product or service is offered only through the applicable agreements and disclosures.',
           ],
         },
         {
           title: 'Product information',
           paragraphs: [
-            'Rates, limits, fees, and product descriptions shown here are examples for demonstration only. They may be inaccurate, incomplete, or changed at any time and do not constitute an offer or commitment.',
-            'Before opening an account or applying for credit in a live environment, review the official disclosures, fee schedules, and agreements provided by the financial institution.',
+            'Rates, limits, fees, and product descriptions shown here are subject to change and do not constitute a binding offer or commitment until confirmed in writing.',
+            'Before opening an account or applying for credit, review the official disclosures, fee schedules, and agreements provided by Heritage Capital.',
           ],
         },
         {
@@ -31,7 +31,7 @@ export function Terms() {
         {
           title: 'Intellectual property',
           paragraphs: [
-            'The Heritage Capital name, visual identity, copy, and page design presented here are provided for demonstration purposes. You may not reproduce or redistribute them for commercial use without permission.',
+            'The Heritage Capital name, visual identity, copy, and page design presented here are the property of Heritage Capital. You may not reproduce or redistribute them for commercial use without permission.',
           ],
         },
         {

@@ -11,7 +11,7 @@ export function Accessibility() {
           title: 'Our commitment',
           paragraphs: [
             'We want every visitor to be able to read, navigate, and act on the information on this site. Accessibility is treated as a core quality standard, not an afterthought.',
-            'This demo aims to follow Web Content Accessibility Guidelines 2.2 Level AA practices, including semantic structure, visible focus states, and clear form labels.',
+            'This site aims to follow Web Content Accessibility Guidelines 2.2 Level AA practices, including semantic structure, visible focus states, and clear form labels.',
           ],
         },
         {

@@ -41,7 +41,7 @@ export function MarketTable({ assetClass }: { assetClass?: InvestmentClassSlug }
             }`}
           >
             <span className={`size-2 rounded-full ${hasLiveMarketData ? 'bg-brand-500' : 'bg-gold-400'}`} />
-            {hasLiveMarketData ? t('invest.live') : t('invest.demo')}
+            {hasLiveMarketData ? t('invest.live') : t('invest.sample')}
           </span>
           <p className="text-xs text-brand-500">
             {loading ? 'Loading…' : `${quotes.length} symbols`}

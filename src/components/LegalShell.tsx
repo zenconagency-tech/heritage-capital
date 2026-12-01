@@ -31,10 +31,6 @@ export function LegalShell({ title, description, updated, sections }: LegalShell
               </section>
             ))}
           </div>
-          <div className="mt-12 rounded-3xl bg-brand-50 p-6 text-sm leading-7 text-brand-700">
-            This site represents an illustrative demo brand. Contact details, rates, and product
-            terms are examples and should be replaced with verified information before publication.
-          </div>
         </div>
       </section>
     </>

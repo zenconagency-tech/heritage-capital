@@ -1,6 +1,7 @@
-import { rateRows } from '../data/site'
+import { useContent } from '../context/contentStore'
 
 export function RateTable() {
+  const { rateRows } = useContent()
   return (
     <div className="surface-card overflow-hidden">
       <div className="overflow-x-auto">

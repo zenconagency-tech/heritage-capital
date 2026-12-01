@@ -1,6 +1,6 @@
 import { currencies, fallbackFxRates } from '../data/currencies'
 import type { CurrencyCode } from '../data/currencies'
-import { demoQuotes } from '../data/investments'
+import { fallbackQuotes } from '../data/investments'
 import type { AssetQuote, InvestmentClassSlug } from '../data/investments'
 
 export const hasLiveMarketData = Boolean(import.meta.env.VITE_MARKET_DATA_ENDPOINT)
@@ -18,7 +18,7 @@ function toNumber(value: unknown, fallback: number): number {
 function normalizeQuote(value: unknown, index: number): AssetQuote | null {
   if (!value || typeof value !== 'object') return null
   const raw = value as Record<string, unknown>
-  const fallback = demoQuotes[index % demoQuotes.length]
+  const fallback = fallbackQuotes[index % fallbackQuotes.length]
   const symbol = String(raw.symbol ?? fallback.symbol)
   const assetClass = String(raw.assetClass ?? raw.class ?? fallback.assetClass) as InvestmentClassSlug
 
@@ -33,7 +33,7 @@ function normalizeQuote(value: unknown, index: number): AssetQuote | null {
 
 export async function fetchQuotes(assetClass?: InvestmentClassSlug): Promise<AssetQuote[]> {
   const endpoint = import.meta.env.VITE_MARKET_DATA_ENDPOINT
-  const localQuotes = assetClass ? demoQuotes.filter((quote) => quote.assetClass === assetClass) : demoQuotes
+  const localQuotes = assetClass ? fallbackQuotes.filter((quote) => quote.assetClass === assetClass) : fallbackQuotes
 
   if (!endpoint) return localQuotes
 

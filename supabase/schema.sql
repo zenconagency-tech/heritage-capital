@@ -1,0 +1,108 @@
+-- =============================================================================
+-- Heritage Capital — Supabase schema for the admin/content backend
+-- =============================================================================
+-- Run this script in your Supabase project SQL editor, then set the env vars
+-- listed in .env.example (SUPABASE_URL, SUPABASE_SERVICE_KEY, ADMIN_EMAIL,
+-- ADMIN_PASSWORD, SESSION_SECRET) in the Netlify dashboard.
+-- =============================================================================
+
+-- -----------------------------------------------------------------------------
+-- 1. site_content — singleton row (id = 1) holding the public contact details
+-- -----------------------------------------------------------------------------
+create table if not exists site_content (
+  id integer primary key default 1 check (id = 1),
+  phone text not null default '+1 (800) HERITAGE',
+  phone_href text not null default 'tel:+180043744823',
+  email text not null default 'hello@heritagecapital.example',
+  address text not null default '1401 Walnut Street, Suite 400, Boulder, CO 80302',
+  hours text not null default 'Mon–Fri, 9:00 AM–5:00 PM MT',
+  routing text not null default 'Provided securely at account opening',
+  updated_at timestamptz not null default now()
+);
+
+insert into site_content (id) values (1)
+  on conflict (id) do nothing;
+
+-- -----------------------------------------------------------------------------
+-- 2. products — services and account/loan/wealth products, grouped by "kind"
+--    kind: 'services' | 'personal' | 'business' | 'loan' | 'wealth'
+-- -----------------------------------------------------------------------------
+create table if not exists products (
+  id uuid primary key default gen_random_uuid(),
+  kind text not null,
+  title text not null,
+  description text not null default '',
+  icon text not null default 'CircleDollarSign',
+  details jsonb not null default '[]'::jsonb,
+  to_path text not null default '/contact',
+  cta text not null default '',
+  sort_order integer not null default 0,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create index if not exists idx_products_kind on products (kind);
+
+-- -----------------------------------------------------------------------------
+-- 3. rates — the featured "rate cards" shown on the homepage
+-- -----------------------------------------------------------------------------
+create table if not exists rates (
+  id uuid primary key default gen_random_uuid(),
+  rate text not null,
+  label text not null default 'APY*',
+  product text not null,
+  type text not null,
+  note text not null default '',
+  featured boolean not null default false,
+  sort_order integer not null default 0,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+-- -----------------------------------------------------------------------------
+-- 4. rate_rows — the full rate table shown on Personal/Loans pages
+-- -----------------------------------------------------------------------------
+create table if not exists rate_rows (
+  id uuid primary key default gen_random_uuid(),
+  product text not null,
+  rate text not null,
+  term text not null,
+  type text not null,
+  sort_order integer not null default 0,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+-- -----------------------------------------------------------------------------
+-- 5. members — member accounts created from the public sign-in flow
+-- -----------------------------------------------------------------------------
+create table if not exists members (
+  id uuid primary key default gen_random_uuid(),
+  email text not null unique,
+  name text not null default '',
+  suspended boolean not null default false,
+  signed_in_at timestamptz not null default now(),
+  created_at timestamptz not null default now()
+);
+
+create index if not exists idx_members_email on members (email);
+
+-- -----------------------------------------------------------------------------
+-- Seed the content tables from the current static defaults so the live site has
+-- a starting point. Idempotent: only inserts when the tables are empty.
+-- -----------------------------------------------------------------------------
+insert into rates (rate, label, product, type, note, featured, sort_order) values
+  ('4.25%', 'APY*', 'Heritage High-Yield Savings', 'Savings', 'No minimum balance', true, 0),
+  ('3.90%', 'APY*', '18-Month Certificate', 'Certificates', 'Fixed rate term', false, 1),
+  ('2.75%', 'APR*', 'Heritage Cash Back Card', 'Credit', 'Introductory rate', false, 2),
+  ('6.49%', 'APR*', 'Personal Loan', 'Lending', 'Qualified borrowers', false, 3)
+on conflict do nothing;
+
+insert into rate_rows (product, rate, term, type, sort_order) values
+  ('Heritage Checking', '0.10%', 'Variable', 'APY', 0),
+  ('High-Yield Savings', '4.25%', 'Variable', 'APY', 1),
+  ('12-Month Certificate', '3.65%', '12 months', 'APY', 2),
+  ('18-Month Certificate', '3.90%', '18 months', 'APY', 3),
+  ('Cash Back Card', '2.75%', 'Introductory', 'APR', 4),
+  ('Personal Loan', '6.49%', '24–60 months', 'APR', 5)
+on conflict do nothing;

@@ -4,7 +4,8 @@ import { CheckCircle2, Clock3, Mail, MapPin, Phone, ShieldCheck, TriangleAlert }
 import { FaqList } from '../components/FaqList'
 import { PageHero } from '../components/PageHero'
 import { SectionHeading } from '../components/SectionHeading'
-import { contactInfo, faqs } from '../data/site'
+import { useContent } from '../context/contentStore'
+import { faqs } from '../data/site'
 import { submitContact } from '../services/contact'
 
 type Status = 'idle' | 'submitting' | 'success' | 'error'
@@ -12,6 +13,7 @@ type Status = 'idle' | 'submitting' | 'success' | 'error'
 export function Contact() {
   const [status, setStatus] = useState<Status>('idle')
   const [error, setError] = useState<string | null>(null)
+  const { contactInfo } = useContent()
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -45,7 +47,7 @@ export function Contact() {
         crumb="Contact"
       >
         <a
-          href={`tel:+18005550148`}
+          href={contactInfo.phoneHref}
           className="inline-flex items-center gap-2 rounded-full bg-brand-950 px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-brand-800"
         >
           <Phone className="size-4" aria-hidden="true" />
@@ -61,7 +63,7 @@ export function Contact() {
               Share a few details and we'll point you in the right direction.
             </p>
             <p className="mt-4 rounded-2xl bg-gold-50 px-4 py-3 text-xs leading-6 text-brand-700">
-              This demo form isn't connected to an inbox yet. For a reply, email{' '}
+              Prefer email? You can reach us directly at{' '}
               <a
                 className="font-semibold underline decoration-gold-300 underline-offset-4"
                 href={`mailto:${contactInfo.email}`}
@@ -186,7 +188,7 @@ export function Contact() {
               <h3 className="mt-4 text-lg font-semibold">Phone support</h3>
               <a
                 className="mt-2 block text-sm text-brand-700 underline decoration-brand-300 underline-offset-4"
-                href={`tel:+18005550148`}
+                href={contactInfo.phoneHref}
               >
                 {contactInfo.phone}
               </a>

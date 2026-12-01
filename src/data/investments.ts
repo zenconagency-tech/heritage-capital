@@ -51,7 +51,7 @@ export const investmentClasses: InvestmentClass[] = [
     slug: 'stocks',
     title: 'Stocks',
     tagline: 'Own a piece of public companies',
-    description: 'Research and track shares across major exchanges with live or demo quotes.',
+    description: 'Research and track shares across major exchanges with live or sample quotes.',
     icon: TrendingUp,
     risk: 'Medium to high',
     horizon: 'Long term',
@@ -129,7 +129,7 @@ export const investmentClasses: InvestmentClass[] = [
   },
 ]
 
-export const demoQuotes: AssetQuote[] = [
+export const fallbackQuotes: AssetQuote[] = [
   { symbol: 'AAPL', name: 'Apple Inc.', priceUsd: 232.14, changePercent: 0.86, assetClass: 'stocks' },
   { symbol: 'MSFT', name: 'Microsoft Corp.', priceUsd: 438.72, changePercent: 1.12, assetClass: 'stocks' },
   { symbol: 'NVDA', name: 'NVIDIA Corp.', priceUsd: 136.48, changePercent: -0.42, assetClass: 'stocks' },

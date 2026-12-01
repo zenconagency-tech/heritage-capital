@@ -52,11 +52,11 @@ const routeMeta: Record<string, Meta> = {
   },
   '/login': {
     title: 'Sign in | Heritage Capital',
-    description: 'Sign in to your Heritage Capital demo account.',
+    description: 'Sign in to your Heritage Capital account.',
   },
   '/dashboard': {
     title: 'Dashboard | Heritage Capital',
-    description: 'A member dashboard with illustrative balances, holdings, and activity.',
+    description: 'A member dashboard with balances, holdings, and activity.',
   },
   '/privacy': {
     title: 'Privacy Policy | Heritage Capital',
@@ -64,7 +64,7 @@ const routeMeta: Record<string, Meta> = {
   },
   '/terms': {
     title: 'Terms of Use | Heritage Capital',
-    description: 'The terms that govern use of the Heritage Capital demo website.',
+    description: 'The terms that govern use of the Heritage Capital website.',
   },
   '/accessibility': {
     title: 'Accessibility | Heritage Capital',
@@ -72,7 +72,15 @@ const routeMeta: Record<string, Meta> = {
   },
   '/disclosures': {
     title: 'Disclosures | Heritage Capital',
-    description: 'Important disclosures about rates, products, and illustrative data.',
+    description: 'Important disclosures about rates, products, and the limits of information shown.',
+  },
+  '/admin': {
+    title: 'Admin | Heritage Capital',
+    description: 'Manage Heritage Capital site content, rates, products, and members.',
+  },
+  '/admin/login': {
+    title: 'Admin sign in | Heritage Capital',
+    description: 'Sign in to the Heritage Capital admin area.',
   },
 }
 

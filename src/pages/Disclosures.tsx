@@ -8,10 +8,10 @@ export function Disclosures() {
       updated="December 1, 2026"
       sections={[
         {
-          title: 'Illustrative content',
+          title: 'Important information',
           paragraphs: [
-            'Heritage Capital is an illustrative demo brand. The rates, balances, rewards, and product descriptions shown throughout this site are examples and do not constitute an offer, commitment, or recommendation.',
-            'Before launching a live experience, replace all example rates and contact details with verified institutional information approved by the appropriate compliance team.',
+            'The rates, balances, rewards, and product descriptions shown throughout this site reflect current offerings and may change without notice. Nothing on this site constitutes an offer, commitment, or recommendation.',
+            'Product availability, pricing, and terms are subject to eligibility, identity verification, and applicable program rules. Please review the official disclosures, fee schedules, and agreements before opening an account.',
           ],
         },
         {

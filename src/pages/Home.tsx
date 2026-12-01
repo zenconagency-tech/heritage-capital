@@ -7,7 +7,8 @@ import { RateCard } from '../components/RateCard'
 import { SectionHeading } from '../components/SectionHeading'
 import { ServiceCard } from '../components/ServiceCard'
 import { StatsStrip } from '../components/StatsStrip'
-import { contactInfo, principles, rates, services, testimonials } from '../data/site'
+import { useContent } from '../context/contentStore'
+import { principles, testimonials } from '../data/site'
 
 const chartBars = [38, 52, 44, 70, 58, 82, 94]
 
@@ -98,6 +99,7 @@ function HeroDashboard() {
 
 export function Home() {
   const { t } = useTranslation()
+  const { contactInfo, rates, services } = useContent()
 
   return (
     <>

@@ -5,9 +5,11 @@ import { FeatureGrid } from '../components/FeatureGrid'
 import { PageHero } from '../components/PageHero'
 import { ProductGrid } from '../components/ProductGrid'
 import { SectionHeading } from '../components/SectionHeading'
-import { wealthProcess, wealthServices } from '../data/site'
+import { useContent } from '../context/contentStore'
+import { wealthProcess } from '../data/site'
 
 export function Wealth() {
+  const { wealthServices } = useContent()
   return (
     <>
       <PageHero

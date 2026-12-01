@@ -4,9 +4,11 @@ import { FeatureGrid } from '../components/FeatureGrid'
 import { PageHero } from '../components/PageHero'
 import { ProductGrid } from '../components/ProductGrid'
 import { SectionHeading } from '../components/SectionHeading'
-import { businessFeatures, businessProducts } from '../data/site'
+import { useContent } from '../context/contentStore'
+import { businessFeatures } from '../data/site'
 
 export function Business() {
+  const { businessProducts } = useContent()
   return (
     <>
       <PageHero

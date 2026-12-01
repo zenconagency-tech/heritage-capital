@@ -4,7 +4,7 @@ import { PageHero } from '../components/PageHero'
 import { SectionHeading } from '../components/SectionHeading'
 import { useAuth } from '../context/authStore'
 import { useCurrency } from '../context/currencyStore'
-import { demoQuotes, portfolioHoldings } from '../data/investments'
+import { fallbackQuotes, portfolioHoldings } from '../data/investments'
 
 const cashAccounts = [
   { name: 'Heritage Everyday Checking', type: 'Checking', balanceUsd: 8420.55 },
@@ -13,7 +13,7 @@ const cashAccounts = [
 ]
 
 function priceFor(symbol: string) {
-  return demoQuotes.find((quote) => quote.symbol === symbol)?.priceUsd ?? 0
+  return fallbackQuotes.find((quote) => quote.symbol === symbol)?.priceUsd ?? 0
 }
 
 export function Dashboard() {
@@ -43,7 +43,7 @@ export function Dashboard() {
       <PageHero
         eyebrow="Member dashboard"
         title={`Welcome back, ${handle}.`}
-        description="A demo view of your accounts and holdings. All balances and values are illustrative."
+        description="Your accounts and holdings at a glance, updated in your selected currency."
         crumb="Dashboard"
       >
         <Button to="/contact" showArrow>
@@ -98,7 +98,7 @@ export function Dashboard() {
         <SectionHeading
           eyebrow="Investments"
           title="Your holdings."
-          description="Values update with the demo market feed converted to your selected currency."
+          description="Values update with the latest market data converted to your selected currency."
         />
         <div className="surface-card mt-8 overflow-hidden">
           <div className="overflow-x-auto">
@@ -136,10 +136,6 @@ export function Dashboard() {
             </table>
           </div>
         </div>
-        <p className="mt-6 text-xs leading-5 text-brand-500">
-          Demo dashboard only. No real accounts, deposits, or trades exist. Figures are illustrative
-          and do not constitute an offer.
-        </p>
       </section>
     </>
   )

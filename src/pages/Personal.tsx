@@ -5,9 +5,11 @@ import { PageHero } from '../components/PageHero'
 import { ProductGrid } from '../components/ProductGrid'
 import { RateTable } from '../components/RateTable'
 import { SectionHeading } from '../components/SectionHeading'
-import { personalFeatures, personalProducts } from '../data/site'
+import { useContent } from '../context/contentStore'
+import { personalFeatures } from '../data/site'
 
 export function Personal() {
+  const { personalProducts } = useContent()
   return (
     <>
       <PageHero

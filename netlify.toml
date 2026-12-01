@@ -15,6 +15,26 @@
   status = 200
   force = true
 
+# Route the admin/content API to the admin function. `:splat` forwards the
+# remainder of the path so the function can resolve sub-routes.
+[[redirects]]
+  from = "/api/admin/*"
+  to = "/.netlify/functions/admin/:splat"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/api/content"
+  to = "/.netlify/functions/admin/content"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/api/members/*"
+  to = "/.netlify/functions/admin/members/:splat"
+  status = 200
+  force = true
+
 # Single-page app fallback so deep links resolve to the React router.
 [[redirects]]
   from = "/*"

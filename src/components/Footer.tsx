@@ -1,13 +1,15 @@
 import { ArrowUpRight, Mail, MapPin, Phone } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { contactInfo, legalLinks, navigation } from '../data/site'
+import { useContent } from '../context/contentStore'
+import { legalLinks, navigation } from '../data/site'
 import { Logo } from './Logo'
 
 const currentYear = new Date().getFullYear()
 
 export function Footer() {
   const { t } = useTranslation()
+  const { contactInfo } = useContent()
 
   return (
     <footer className="bg-brand-950 text-brand-100">
@@ -63,7 +65,7 @@ export function Footer() {
               </li>
               <li className="flex gap-3">
                 <Phone className="mt-0.5 size-4 shrink-0 text-gold-300" aria-hidden="true" />
-                <a className="transition-colors hover:text-white" href={`tel:+18005550148`}>
+                <a className="transition-colors hover:text-white" href={contactInfo.phoneHref}>
                   {contactInfo.phone}
                 </a>
               </li>
@@ -85,7 +87,6 @@ export function Footer() {
 
         <div className="mt-12 flex flex-col gap-4 border-t border-brand-800 pt-6 text-xs text-brand-300 sm:flex-row sm:items-center sm:justify-between">
           <p>© {currentYear} Heritage Capital. {t('footer.rights')}</p>
-          <p>{t('footer.demoNote')}</p>
         </div>
       </div>
     </footer>

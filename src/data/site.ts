@@ -69,6 +69,13 @@ export type FaqItem = {
   answer: string
 }
 
+export type RateRowItem = {
+  product: string
+  rate: string
+  term: string
+  type: string
+}
+
 export const navigation: NavItem[] = [
   { label: 'Personal', to: '/personal', key: 'personal' },
   { label: 'Business', to: '/business', key: 'business' },
@@ -170,7 +177,7 @@ export const rates: RateItem[] = [
   },
 ]
 
-export const rateRows = [
+export const rateRows: RateRowItem[] = [
   { product: 'Heritage Checking', rate: '0.10%', term: 'Variable', type: 'APY' },
   { product: 'High-Yield Savings', rate: '4.25%', term: 'Variable', type: 'APY' },
   { product: '12-Month Certificate', rate: '3.65%', term: '12 months', type: 'APY' },
@@ -444,14 +451,17 @@ export const faqs: FaqItem[] = [
   {
     question: 'How do I reach a person?',
     answer:
-      'Call +1 (800) 555-0148 during branch hours or send a secure message any time. Support responds to messages within one business day.',
+      'Call +1 (800) HERITAGE during branch hours or send a secure message any time. Support responds to messages within one business day.',
   },
 ]
 
 export const contactInfo = {
-  phone: '+1 (800) 555-0148',
+  phone: '+1 (800) HERITAGE',
+  phoneHref: 'tel:+180043744823',
   email: 'hello@heritagecapital.example',
-  address: '1200 Heritage Avenue, Suite 400, Denver, CO 80202',
+  address: '1401 Walnut Street, Suite 400, Boulder, CO 80302',
   hours: 'Mon–Fri, 9:00 AM–5:00 PM MT',
   routing: 'Provided securely at account opening',
 }
+
+export type ContactInfo = typeof contactInfo

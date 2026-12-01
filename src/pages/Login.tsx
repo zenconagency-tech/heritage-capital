@@ -42,7 +42,7 @@ export function Login() {
             </span>
             <h2 className="mt-6 text-2xl font-semibold">Welcome back</h2>
             <p className="mt-2 text-sm leading-7 text-brand-600">
-              Demo access — any email and password will sign you in.
+              Sign in to access your accounts, cards, and messages.
             </p>
 
             <form className="mt-8 grid gap-5" onSubmit={handleSubmit}>
@@ -87,9 +87,6 @@ export function Login() {
               >
                 Sign in
               </button>
-              <p className="text-xs leading-5 text-brand-500">
-                This is an illustrative demo. Do not enter real credentials.
-              </p>
             </form>
           </div>
 

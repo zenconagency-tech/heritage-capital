@@ -38,7 +38,7 @@ export function Privacy() {
         {
           title: 'Cookies and analytics',
           paragraphs: [
-            'This demo site does not set advertising cookies. A production site may use essential cookies for security and session management, and analytics tools only with appropriate notice and consent.',
+            'This site does not set advertising cookies. We may use essential cookies for security and session management, and analytics tools only with appropriate notice and consent.',
           ],
         },
         {

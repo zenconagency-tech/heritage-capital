@@ -84,7 +84,7 @@ export function Currencies() {
           <SectionHeading
             eyebrow={t('currency.rates')}
             title="Rates in plain view."
-            description={t('currency.demoRates')}
+            description={t('currency.sampleRates')}
           />
           <div className="surface-card mt-10 overflow-hidden">
             <div className="overflow-x-auto">
@@ -133,8 +133,8 @@ export function Currencies() {
           <div className="rounded-3xl bg-brand-950 p-8 text-white">
             <p className="eyebrow text-gold-300">Global by default</p>
             <p className="mt-4 text-sm leading-7 text-brand-100">
-              {currencies.length} currencies supported in this demo, with a provider-ready rate
-              adapter for live production data.
+              {currencies.length} currencies supported, with a provider-ready rate adapter for live
+              production data.
             </p>
           </div>
         </div>

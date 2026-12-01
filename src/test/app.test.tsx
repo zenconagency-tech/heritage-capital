@@ -134,7 +134,7 @@ describe('Heritage Capital interactions', () => {
     expect(screen.queryByRole('heading', { name: 'Message sent' })).toBeNull()
   })
 
-  it('signs in and lands on the demo dashboard', async () => {
+  it('signs in and lands on the dashboard', async () => {
     const user = userEvent.setup()
     render(<App />)
 

@@ -1,0 +1,487 @@
+// Heritage Capital — admin & content API (Netlify Function)
+//
+// Mirrors the auth/authorization model from the Vault Bank backend:
+//   * hard-coded admin credentials (set via env) with a signed cookie session
+//   * a `requireAdmin` gate in front of every write/management route
+//   * Supabase as the persistence layer, accessed server-side with the
+//     service key (never exposed to the browser)
+//
+// Routing is handled in `netlify.toml`: `/api/admin/*`, `/api/content`, and
+// `/api/members/*` are rewritten to this function, so `request.url` always
+// contains a `/.netlify/functions/admin/...` segment we can parse.
+
+import { createClient } from '@supabase/supabase-js'
+import crypto from 'node:crypto'
+
+const JSON_HEADERS = {
+  'Content-Type': 'application/json',
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Methods': 'GET,POST,PUT,DELETE,OPTIONS',
+  'Access-Control-Allow-Headers': 'Content-Type',
+  'Access-Control-Allow-Credentials': 'true',
+}
+
+const json = (status, body, extraHeaders = {}) =>
+  new Response(JSON.stringify(body), { status, headers: { ...JSON_HEADERS, ...extraHeaders } })
+
+const COOKIE_NAME = 'hc_admin_session'
+const SESSION_MAX_AGE = 60 * 60 * 8 // 8 hours, like Vault Bank's session window
+
+// --- Environment / Supabase -------------------------------------------------
+const supabaseUrl = process.env.SUPABASE_URL
+const supabaseKey = process.env.SUPABASE_SERVICE_KEY || process.env.SUPABASE_ANON_KEY
+const adminEmail = process.env.ADMIN_EMAIL
+const adminPassword = process.env.ADMIN_PASSWORD
+const sessionSecret = process.env.SESSION_SECRET
+
+let supabase = null
+if (supabaseUrl && supabaseKey) {
+  supabase = createClient(supabaseUrl, supabaseKey, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  })
+}
+
+// --- Signed-cookie session helpers -----------------------------------------
+function sign(value) {
+  return crypto.createHmac('sha256', sessionSecret).update(value).digest('base64url')
+}
+
+function encodeToken(payload) {
+  const body = Buffer.from(JSON.stringify(payload)).toString('base64url')
+  return `${body}.${sign(body)}`
+}
+
+function decodeToken(token) {
+  if (!token || !sessionSecret) return null
+  const [body, signature] = String(token).split('.')
+  if (!body || !signature) return null
+  const expected = sign(body)
+  if (signature.length !== expected.length) return null
+  if (!crypto.timingSafeEqual(Buffer.from(signature), Buffer.from(expected))) return null
+  try {
+    const payload = JSON.parse(Buffer.from(body, 'base64url').toString('utf8'))
+    if (!payload || typeof payload.email !== 'string') return null
+    if (typeof payload.exp !== 'number' || payload.exp < Date.now()) return null
+    return payload
+  } catch {
+    return null
+  }
+}
+
+function parseCookies(request) {
+  const header = request.headers.get('cookie') ?? ''
+  const cookies = {}
+  for (const part of header.split(';')) {
+    const index = part.indexOf('=')
+    if (index === -1) continue
+    cookies[part.slice(0, index).trim()] = decodeURIComponent(part.slice(index + 1).trim())
+  }
+  return cookies
+}
+
+function getSession(request) {
+  const cookies = parseCookies(request)
+  const payload = decodeToken(cookies[COOKIE_NAME])
+  if (!payload) return null
+  return { email: payload.email, isAdmin: true }
+}
+
+function requireAdmin(request) {
+  const session = getSession(request)
+  if (!session) return { ok: false, error: 'Unauthorized', status: 401 }
+  return { ok: true, session }
+}
+
+function isHttps(request) {
+  const proto = request.headers.get('x-forwarded-proto') ?? ''
+  return proto === 'https' || new URL(request.url).protocol === 'https:'
+}
+
+function sessionCookie(token, request) {
+  const secure = isHttps(request) ? '; Secure' : ''
+  return `${COOKIE_NAME}=${token}; HttpOnly; Path=/; SameSite=Lax; Max-Age=${SESSION_MAX_AGE}${secure}`
+}
+
+function clearCookie() {
+  return `${COOKIE_NAME}=; HttpOnly; Path=/; SameSite=Lax; Max-Age=0`
+}
+
+// --- Routing ----------------------------------------------------------------
+const FUNCTION_PREFIX = '/.netlify/functions/admin'
+
+function getRoute(request) {
+  let pathname = new URL(request.url).pathname
+  if (pathname.includes(FUNCTION_PREFIX)) {
+    pathname = pathname.slice(pathname.indexOf(FUNCTION_PREFIX) + FUNCTION_PREFIX.length)
+  } else if (pathname.startsWith('/api/')) {
+    pathname = pathname.slice('/api/'.length)
+  }
+  pathname = pathname.replace(/^\/+/, '').replace(/\/+$/, '')
+  // If the original /api/admin/... path was preserved rather than rewritten,
+  // drop the leading `admin/` segment so sub-routes match.
+  if (pathname.startsWith('admin/')) pathname = pathname.slice('admin/'.length)
+  return pathname
+}
+
+function requireBackend() {
+  if (supabase) return null
+  return json(503, { error: 'Backend not configured. Set SUPABASE_URL and SUPABASE_SERVICE_KEY.' })
+}
+
+async function readJson(request) {
+  try {
+    return await request.json()
+  } catch {
+    return null
+  }
+}
+
+// --- Response shape helpers -------------------------------------------------
+function contentRow(row) {
+  return {
+    phone: row.phone,
+    phoneHref: row.phone_href,
+    email: row.email,
+    address: row.address,
+    hours: row.hours,
+    routing: row.routing,
+  }
+}
+
+function productRow(row) {
+  return {
+    id: row.id,
+    kind: row.kind,
+    title: row.title,
+    description: row.description,
+    icon: row.icon,
+    details: Array.isArray(row.details) ? row.details : [],
+    to: row.to_path,
+    cta: row.cta ?? '',
+    sortOrder: row.sort_order,
+  }
+}
+
+function rateRow(row) {
+  return {
+    id: row.id,
+    rate: row.rate,
+    label: row.label,
+    product: row.product,
+    type: row.type,
+    note: row.note ?? '',
+    featured: Boolean(row.featured),
+    sortOrder: row.sort_order,
+  }
+}
+
+function rateTableRow(row) {
+  return {
+    id: row.id,
+    product: row.product,
+    rate: row.rate,
+    term: row.term,
+    type: row.type,
+    sortOrder: row.sort_order,
+  }
+}
+
+function memberRow(row) {
+  return {
+    id: row.id,
+    email: row.email,
+    name: row.name ?? '',
+    suspended: Boolean(row.suspended),
+    signedInAt: row.signed_in_at,
+    createdAt: row.created_at,
+  }
+}
+
+// --- Public content ---------------------------------------------------------
+async function fetchPublicContent() {
+  const notConfigured = requireBackend()
+  if (notConfigured) return { error: notConfigured }
+
+  const [content, products, rates, rateRows] = await Promise.all([
+    supabase.from('site_content').select('*').eq('id', 1).maybeSingle(),
+    supabase.from('products').select('*').order('kind', { ascending: true }).order('sort_order', { ascending: true }),
+    supabase.from('rates').select('*').order('sort_order', { ascending: true }),
+    supabase.from('rate_rows').select('*').order('sort_order', { ascending: true }),
+  ])
+
+  if (content.error) return { error: json(500, { error: 'Failed to load site content.' }) }
+
+  return {
+    response: json(200, {
+      content: content.data ? contentRow(content.data) : null,
+      products: (products.data ?? []).map(productRow),
+      rates: (rates.data ?? []).map(rateRow),
+      rateRows: (rateRows.data ?? []).map(rateTableRow),
+    }),
+  }
+}
+
+// --- Members tracking (public) ---------------------------------------------
+async function trackMember(body) {
+  const notConfigured = requireBackend()
+  if (notConfigured) return { error: notConfigured }
+
+  const email = String(body?.email ?? '').trim().toLowerCase()
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    return { error: json(400, { error: 'Invalid email.' }) }
+  }
+
+  const { data: existing } = await supabase.from('members').select('id').eq('email', email).maybeSingle()
+  if (existing) {
+    await supabase.from('members').update({ signed_in_at: new Date().toISOString() }).eq('id', existing.id)
+  } else {
+    await supabase.from('members').insert({ email, name: '', signed_in_at: new Date().toISOString() })
+  }
+  return { response: json(200, { ok: true }) }
+}
+
+// --- Admin auth -------------------------------------------------------------
+async function adminLogin(request, body) {
+  const email = String(body?.email ?? '').trim().toLowerCase()
+  const password = String(body?.password ?? '')
+
+  if (!adminEmail || !adminPassword) {
+    return { response: json(503, { error: 'Admin credentials are not configured.' }) }
+  }
+  if (email !== adminEmail.toLowerCase() || password !== adminPassword) {
+    return { response: json(401, { error: 'Invalid admin credentials.' }) }
+  }
+
+  const token = encodeToken({ email, exp: Date.now() + SESSION_MAX_AGE * 1000 })
+  return {
+    response: json(200, { email }, { 'Set-Cookie': sessionCookie(token, request) }),
+  }
+}
+
+// --- Admin CRUD -------------------------------------------------------------
+async function list(table, mapper, orderBy) {
+  const notConfigured = requireBackend()
+  if (notConfigured) return { error: notConfigured }
+  const { data, error } = await supabase.from(table).select('*').order(orderBy, { ascending: true })
+  if (error) return { error: json(500, { error: error.message }) }
+  return { response: json(200, (data ?? []).map(mapper)) }
+}
+
+async function create(table, payload) {
+  const notConfigured = requireBackend()
+  if (notConfigured) return { error: notConfigured }
+  const { data, error } = await supabase.from(table).insert(payload).select()
+  if (error) return { error: json(400, { error: error.message }) }
+  return { response: json(200, (data ?? [])[0]) }
+}
+
+async function update(table, id, payload) {
+  const notConfigured = requireBackend()
+  if (notConfigured) return { error: notConfigured }
+  const { data, error } = await supabase.from(table).update(payload).eq('id', id).select()
+  if (error) return { error: json(400, { error: error.message }) }
+  return { response: json(200, (data ?? [])[0]) }
+}
+
+async function remove(table, id) {
+  const notConfigured = requireBackend()
+  if (notConfigured) return { error: notConfigured }
+  const { error } = await supabase.from(table).delete().eq('id', id)
+  if (error) return { error: json(500, { error: error.message }) }
+  return { response: json(200, { success: true }) }
+}
+
+// --- Request handlers per resource -----------------------------------------
+async function handleContent(request, body) {
+  const method = request.method
+  if (method === 'GET') {
+    const result = await fetchPublicContent()
+    return result.error ?? result.response
+  }
+  if (method === 'PUT') {
+    const auth = requireAdmin(request)
+    if (!auth.ok) return json(auth.status, { error: auth.error })
+    const notConfigured = requireBackend()
+    if (notConfigured) return notConfigured
+
+    const payload = {
+      phone: String(body?.phone ?? '').trim(),
+      phone_href: String(body?.phoneHref ?? '').trim(),
+      email: String(body?.email ?? '').trim(),
+      address: String(body?.address ?? '').trim(),
+      hours: String(body?.hours ?? '').trim(),
+      routing: String(body?.routing ?? '').trim(),
+      updated_at: new Date().toISOString(),
+    }
+    const { data, error } = await supabase.from('site_content').update(payload).eq('id', 1).select()
+    if (error) return json(400, { error: error.message })
+    return json(200, data?.[0] ? contentRow(data[0]) : null)
+  }
+  return json(405, { error: 'Method not allowed.' })
+}
+
+function productPayload(body) {
+  return {
+    kind: String(body?.kind ?? 'services').trim(),
+    title: String(body?.title ?? '').trim(),
+    description: String(body?.description ?? '').trim(),
+    icon: String(body?.icon ?? 'CircleDollarSign').trim(),
+    details: Array.isArray(body?.details) ? body.details.map((d) => String(d)) : [],
+    to_path: String(body?.to ?? '/contact').trim(),
+    cta: String(body?.cta ?? '').trim(),
+    sort_order: Number.isFinite(Number(body?.sortOrder)) ? Number(body.sortOrder) : 0,
+    updated_at: new Date().toISOString(),
+  }
+}
+
+function ratePayload(body) {
+  return {
+    rate: String(body?.rate ?? '').trim(),
+    label: String(body?.label ?? '').trim(),
+    product: String(body?.product ?? '').trim(),
+    type: String(body?.type ?? '').trim(),
+    note: String(body?.note ?? '').trim(),
+    featured: Boolean(body?.featured),
+    sort_order: Number.isFinite(Number(body?.sortOrder)) ? Number(body.sortOrder) : 0,
+    updated_at: new Date().toISOString(),
+  }
+}
+
+function rateTablePayload(body) {
+  return {
+    product: String(body?.product ?? '').trim(),
+    rate: String(body?.rate ?? '').trim(),
+    term: String(body?.term ?? '').trim(),
+    type: String(body?.type ?? '').trim(),
+    sort_order: Number.isFinite(Number(body?.sortOrder)) ? Number(body.sortOrder) : 0,
+    updated_at: new Date().toISOString(),
+  }
+}
+
+function memberPayload(body) {
+  return {
+    email: String(body?.email ?? '').trim().toLowerCase(),
+    name: String(body?.name ?? '').trim(),
+    suspended: Boolean(body?.suspended),
+  }
+}
+
+// --- Main handler -----------------------------------------------------------
+export default async function handler(request) {
+  if (request.method === 'OPTIONS') {
+    return new Response(null, { status: 204, headers: JSON_HEADERS })
+  }
+
+  const route = getRoute(request)
+  const method = request.method
+  const body = method === 'POST' || method === 'PUT' || method === 'PATCH' ? await readJson(request) : {}
+
+  // Public routes
+  if (route === 'content' && method === 'GET') return handleContent(request, body)
+  if (route === 'members/track' && method === 'POST') {
+    const result = await trackMember(body)
+    return result.error ?? result.response
+  }
+
+  // Auth routes
+  if (route === 'login' && method === 'POST') {
+    const result = await adminLogin(request, body)
+    return result.response
+  }
+  if (route === 'logout' && method === 'POST') {
+    return json(200, { ok: true }, { 'Set-Cookie': clearCookie() })
+  }
+  if (route === 'session' && method === 'GET') {
+    const session = getSession(request)
+    return json(200, session ? { email: session.email, isAdmin: true } : { isAdmin: false })
+  }
+
+  // Everything below requires admin.
+  const auth = requireAdmin(request)
+  if (!auth.ok) return json(auth.status, { error: auth.error })
+
+  // site_content admin write
+  if (route === 'content' && method === 'PUT') return handleContent(request, body)
+
+  const segments = route.split('/').filter(Boolean)
+  const resource = segments[0]
+  const id = segments[1] ?? null
+
+  if (resource === 'products') {
+    if (method === 'GET' && !id) {
+      const result = await list('products', productRow, 'sort_order')
+      return result.error ?? result.response
+    }
+    if (method === 'POST' && !id) {
+      const result = await create('products', productPayload(body))
+      return result.error ?? result.response
+    }
+    if (method === 'PUT' && id) {
+      const result = await update('products', id, productPayload(body))
+      return result.error ?? result.response
+    }
+    if (method === 'DELETE' && id) {
+      const result = await remove('products', id)
+      return result.error ?? result.response
+    }
+  }
+
+  if (resource === 'rates') {
+    if (method === 'GET' && !id) {
+      const result = await list('rates', rateRow, 'sort_order')
+      return result.error ?? result.response
+    }
+    if (method === 'POST' && !id) {
+      const result = await create('rates', ratePayload(body))
+      return result.error ?? result.response
+    }
+    if (method === 'PUT' && id) {
+      const result = await update('rates', id, ratePayload(body))
+      return result.error ?? result.response
+    }
+    if (method === 'DELETE' && id) {
+      const result = await remove('rates', id)
+      return result.error ?? result.response
+    }
+  }
+
+  if (resource === 'rate-rows') {
+    if (method === 'GET' && !id) {
+      const result = await list('rate_rows', rateTableRow, 'sort_order')
+      return result.error ?? result.response
+    }
+    if (method === 'POST' && !id) {
+      const result = await create('rate_rows', rateTablePayload(body))
+      return result.error ?? result.response
+    }
+    if (method === 'PUT' && id) {
+      const result = await update('rate_rows', id, rateTablePayload(body))
+      return result.error ?? result.response
+    }
+    if (method === 'DELETE' && id) {
+      const result = await remove('rate_rows', id)
+      return result.error ?? result.response
+    }
+  }
+
+  if (resource === 'members') {
+    if (method === 'GET' && !id) {
+      const result = await list('members', memberRow, 'created_at')
+      return result.error ?? result.response
+    }
+    if (method === 'POST' && !id) {
+      const result = await create('members', { ...memberPayload(body), signed_in_at: new Date().toISOString() })
+      return result.error ?? result.response
+    }
+    if (method === 'PUT' && id) {
+      const result = await update('members', id, memberPayload(body))
+      return result.error ?? result.response
+    }
+    if (method === 'DELETE' && id) {
+      const result = await remove('members', id)
+      return result.error ?? result.response
+    }
+  }
+
+  return json(404, { error: 'Not found.' })
+}

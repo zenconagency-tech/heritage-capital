@@ -3,7 +3,8 @@ import { Menu, Phone, X } from 'lucide-react'
 import { Link, NavLink } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { useAuth } from '../context/authStore'
-import { contactInfo, navigation } from '../data/site'
+import { useContent } from '../context/contentStore'
+import { navigation } from '../data/site'
 import { Button } from './Button'
 import { CurrencySwitcher } from './CurrencySwitcher'
 import { LanguageSwitcher } from './LanguageSwitcher'
@@ -18,6 +19,7 @@ export function Header() {
   const [menuOpen, setMenuOpen] = useState(false)
   const { t } = useTranslation()
   const { session, signOut } = useAuth()
+  const { contactInfo } = useContent()
   const closeMenu = () => setMenuOpen(false)
   const handleSignOut = () => {
     signOut()
@@ -34,7 +36,7 @@ export function Header() {
             <CurrencySwitcher />
             <span className="flex items-center gap-2">
               <Phone className="size-3.5 text-gold-300" aria-hidden="true" />
-              <a className="transition-colors hover:text-white" href="tel:+18005550148">
+              <a className="transition-colors hover:text-white" href={contactInfo.phoneHref}>
                 {t('header.support')} {contactInfo.phone}
               </a>
             </span>
