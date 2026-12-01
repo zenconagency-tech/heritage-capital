@@ -1,13 +1,13 @@
 import { useEffect, useState } from 'react'
-import { LogOut, TrendingUp, Wallet } from 'lucide-react'
+import { LogOut, TriangleAlert, TrendingUp, Wallet } from 'lucide-react'
 import { Button } from '../components/Button'
 import { PageHero } from '../components/PageHero'
 import { SectionHeading } from '../components/SectionHeading'
 import { useAuth } from '../context/authStore'
 import { useCurrency } from '../context/currencyStore'
 import { fallbackQuotes } from '../data/investments'
-import { fetchMemberInvestments } from '../services/contentApi'
-import type { MemberInvestment } from '../services/contentApi'
+import { fetchMemberInvestments, fetchMemberStatus } from '../services/contentApi'
+import type { MemberInvestment, MemberStatus } from '../services/contentApi'
 
 const cashAccounts = [
   { name: 'Heritage Everyday Checking', type: 'Checking', balanceUsd: 8420.55 },
@@ -25,6 +25,7 @@ export function Dashboard() {
   const { session, signOut } = useAuth()
   const { format } = useCurrency()
   const [investments, setInvestments] = useState<MemberInvestment[]>([])
+  const [status, setStatus] = useState<MemberStatus>({ irsHold: false, suspended: false })
   const [loading, setLoading] = useState(true)
 
   const email = session?.email ?? ''
@@ -35,6 +36,10 @@ export function Dashboard() {
       if (!active) return
       setInvestments(items)
       setLoading(false)
+    })
+    fetchMemberStatus(email).then((memberStatus) => {
+      if (!active) return
+      setStatus(memberStatus)
     })
     return () => {
       active = false
@@ -79,6 +84,21 @@ export function Dashboard() {
           Sign out
         </button>
       </PageHero>
+
+      {status.irsHold && (
+        <div className="container-page pt-8">
+          <div
+            role="alert"
+            className="flex items-start gap-3 rounded-2xl border border-gold-200 bg-gold-50 px-5 py-4 text-sm text-brand-800"
+          >
+            <TriangleAlert className="mt-0.5 size-4 shrink-0 text-gold-600" aria-hidden="true" />
+            <span>
+              <strong>Account under IRS review.</strong> Your account is currently under a regulatory
+              review hold. Please contact support for more information.
+            </span>
+          </div>
+        </div>
+      )}
 
       <section className="container-page py-16 sm:py-20">
         <div className="grid gap-5 sm:grid-cols-3">

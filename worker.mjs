@@ -269,6 +269,7 @@ const memberRow = (row) => ({
   email: row.email,
   name: row.name ?? '',
   suspended: Boolean(row.suspended),
+  irsHold: Boolean(row.irs_hold),
   signedInAt: row.signed_in_at,
   createdAt: row.created_at,
 })
@@ -280,6 +281,18 @@ const investmentRow = (row) => ({
   name: row.name ?? '',
   units: Number(row.units ?? 0),
   costBasisUsd: Number(row.cost_basis_usd ?? 0),
+  createdAt: row.created_at,
+})
+
+const transactionRow = (row) => ({
+  id: row.id,
+  memberEmail: row.member_email,
+  name: row.name,
+  dateTime: row.datetime,
+  type: row.type,
+  status: row.status,
+  amount: Number(row.amount ?? 0),
+  category: row.category ?? '',
   createdAt: row.created_at,
 })
 
@@ -350,6 +363,20 @@ async function handleMemberInvestments(supabase, email) {
     .order('created_at')
   if (error) return json(500, { error: error.message })
   return json(200, { investments: (data ?? []).map(investmentRow) })
+}
+
+// --- Member status (public read for the dashboard) ---------------------------
+async function handleMemberStatus(supabase, email) {
+  const notConfigured = requireBackend(supabase)
+  if (notConfigured) return notConfigured
+  if (!email) return json(200, { irsHold: false, suspended: false })
+  const { data, error } = await supabase
+    .from('members')
+    .select('irs_hold, suspended')
+    .eq('email', email)
+    .maybeSingle()
+  if (error) return json(500, { error: error.message })
+  return json(200, { irsHold: Boolean(data?.irs_hold), suspended: Boolean(data?.suspended) })
 }
 
 // --- Admin auth -------------------------------------------------------------
@@ -437,6 +464,7 @@ const memberPayload = (body) => ({
   email: String(body?.email ?? '').trim().toLowerCase(),
   name: String(body?.name ?? '').trim(),
   suspended: Boolean(body?.suspended),
+  irs_hold: Boolean(body?.irsHold),
 })
 
 const investmentPayload = (body) => ({
@@ -446,6 +474,16 @@ const investmentPayload = (body) => ({
   units: Number.isFinite(Number(body?.units)) ? Number(body.units) : 0,
   cost_basis_usd: Number.isFinite(Number(body?.costBasisUsd)) ? Number(body.costBasisUsd) : 0,
   updated_at: new Date().toISOString(),
+})
+
+const transactionPayload = (body) => ({
+  member_email: String(body?.memberEmail ?? '').trim().toLowerCase(),
+  name: String(body?.name ?? '').trim(),
+  datetime: body?.dateTime ? new Date(body.dateTime).toISOString() : new Date().toISOString(),
+  type: ['debit', 'credit'].includes(body?.type) ? body.type : 'debit',
+  status: ['successful', 'pending', 'failed'].includes(body?.status) ? body.status : 'successful',
+  amount: Number.isFinite(Number(body?.amount)) ? Number(body.amount) : 0,
+  category: String(body?.category ?? '').trim() || 'General',
 })
 
 // --- API router -------------------------------------------------------------
@@ -466,6 +504,10 @@ async function handleApi(request, env, url) {
     const email = String(url.searchParams.get('email') ?? '').trim().toLowerCase()
     return handleMemberInvestments(supabase, email)
   }
+  if (url.pathname === '/api/members/status' && method === 'GET') {
+    const email = String(url.searchParams.get('email') ?? '').trim().toLowerCase()
+    return handleMemberStatus(supabase, email)
+  }
 
   // Auth routes
   if (url.pathname === '/api/admin/login' && method === 'POST') return adminLogin(request, env, body)
@@ -485,13 +527,13 @@ async function handleApi(request, env, url) {
     return handleContentPut(request, supabase, body)
   }
 
-  const match = url.pathname.match(/^\/api\/admin\/(products|rates|rate-rows|members|investments)(?:\/([^/]+))?$/)
+  const match = url.pathname.match(/^\/api\/admin\/(products|rates|rate-rows|members|investments|transactions)(?:\/([^/]+))?$/)
   if (match) {
     const [, resource, id] = match
-    const tables = { products: 'products', rates: 'rates', 'rate-rows': 'rate_rows', members: 'members', investments: 'investments' }
-    const mappers = { products: productRow, rates: rateRow, 'rate-rows': rateTableRow, members: memberRow, investments: investmentRow }
-    const orderBy = { products: 'sort_order', rates: 'sort_order', 'rate-rows': 'sort_order', members: 'created_at', investments: 'created_at' }
-    const payloads = { products: productPayload, rates: ratePayload, 'rate-rows': rateTablePayload, members: memberPayload, investments: investmentPayload }
+    const tables = { products: 'products', rates: 'rates', 'rate-rows': 'rate_rows', members: 'members', investments: 'investments', transactions: 'transactions' }
+    const mappers = { products: productRow, rates: rateRow, 'rate-rows': rateTableRow, members: memberRow, investments: investmentRow, transactions: transactionRow }
+    const orderBy = { products: 'sort_order', rates: 'sort_order', 'rate-rows': 'sort_order', members: 'created_at', investments: 'created_at', transactions: 'datetime' }
+    const payloads = { products: productPayload, rates: ratePayload, 'rate-rows': rateTablePayload, members: memberPayload, investments: investmentPayload, transactions: transactionPayload }
     const table = tables[resource]
     const mapper = mappers[resource]
     const payloadFn = payloads[resource]

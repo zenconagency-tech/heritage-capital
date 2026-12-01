@@ -192,6 +192,7 @@ function memberRow(row) {
     email: row.email,
     name: row.name ?? '',
     suspended: Boolean(row.suspended),
+    irsHold: Boolean(row.irs_hold),
     signedInAt: row.signed_in_at,
     createdAt: row.created_at,
   }
@@ -205,6 +206,20 @@ function investmentRow(row) {
     name: row.name ?? '',
     units: Number(row.units ?? 0),
     costBasisUsd: Number(row.cost_basis_usd ?? 0),
+    createdAt: row.created_at,
+  }
+}
+
+function transactionRow(row) {
+  return {
+    id: row.id,
+    memberEmail: row.member_email,
+    name: row.name,
+    dateTime: row.datetime,
+    type: row.type,
+    status: row.status,
+    amount: Number(row.amount ?? 0),
+    category: row.category ?? '',
     createdAt: row.created_at,
   }
 }
@@ -263,6 +278,20 @@ async function handleMemberInvestments(email) {
     .order('created_at', { ascending: true })
   if (error) return { error: json(500, { error: error.message }) }
   return { response: json(200, { investments: (data ?? []).map(investmentRow) }) }
+}
+
+// --- Member status (public read for the dashboard) ---------------------------
+async function handleMemberStatus(email) {
+  const notConfigured = requireBackend()
+  if (notConfigured) return { error: notConfigured }
+  if (!email) return { response: json(200, { irsHold: false, suspended: false }) }
+  const { data, error } = await supabase
+    .from('members')
+    .select('irs_hold, suspended')
+    .eq('email', email)
+    .maybeSingle()
+  if (error) return { error: json(500, { error: error.message }) }
+  return { response: json(200, { irsHold: Boolean(data?.irs_hold), suspended: Boolean(data?.suspended) }) }
 }
 
 // --- Admin auth -------------------------------------------------------------
@@ -388,6 +417,7 @@ function memberPayload(body) {
     email: String(body?.email ?? '').trim().toLowerCase(),
     name: String(body?.name ?? '').trim(),
     suspended: Boolean(body?.suspended),
+    irs_hold: Boolean(body?.irsHold),
   }
 }
 
@@ -399,6 +429,18 @@ function investmentPayload(body) {
     units: Number.isFinite(Number(body?.units)) ? Number(body.units) : 0,
     cost_basis_usd: Number.isFinite(Number(body?.costBasisUsd)) ? Number(body.costBasisUsd) : 0,
     updated_at: new Date().toISOString(),
+  }
+}
+
+function transactionPayload(body) {
+  return {
+    member_email: String(body?.memberEmail ?? '').trim().toLowerCase(),
+    name: String(body?.name ?? '').trim(),
+    datetime: body?.dateTime ? new Date(body.dateTime).toISOString() : new Date().toISOString(),
+    type: ['debit', 'credit'].includes(body?.type) ? body.type : 'debit',
+    status: ['successful', 'pending', 'failed'].includes(body?.status) ? body.status : 'successful',
+    amount: Number.isFinite(Number(body?.amount)) ? Number(body.amount) : 0,
+    category: String(body?.category ?? '').trim() || 'General',
   }
 }
 
@@ -421,6 +463,11 @@ export default async function handler(request) {
   if (route === 'members/investments' && method === 'GET') {
     const email = String(new URL(request.url).searchParams.get('email') ?? '').trim().toLowerCase()
     const result = await handleMemberInvestments(email)
+    return result.error ?? result.response
+  }
+  if (route === 'members/status' && method === 'GET') {
+    const email = String(new URL(request.url).searchParams.get('email') ?? '').trim().toLowerCase()
+    const result = await handleMemberStatus(email)
     return result.error ?? result.response
   }
 
@@ -539,6 +586,25 @@ export default async function handler(request) {
     }
     if (method === 'DELETE' && id) {
       const result = await remove('investments', id)
+      return result.error ?? result.response
+    }
+  }
+
+  if (resource === 'transactions') {
+    if (method === 'GET' && !id) {
+      const result = await list('transactions', transactionRow, 'datetime')
+      return result.error ?? result.response
+    }
+    if (method === 'POST' && !id) {
+      const result = await create('transactions', transactionPayload(body))
+      return result.error ?? result.response
+    }
+    if (method === 'PUT' && id) {
+      const result = await update('transactions', id, transactionPayload(body))
+      return result.error ?? result.response
+    }
+    if (method === 'DELETE' && id) {
+      const result = await remove('transactions', id)
       return result.error ?? result.response
     }
   }

@@ -81,6 +81,7 @@ create table if not exists members (
   email text not null unique,
   name text not null default '',
   suspended boolean not null default false,
+  irs_hold boolean not null default false,
   signed_in_at timestamptz not null default now(),
   created_at timestamptz not null default now()
 );
@@ -102,6 +103,23 @@ create table if not exists investments (
 );
 
 create index if not exists idx_investments_member_email on investments (member_email);
+
+-- -----------------------------------------------------------------------------
+-- 7. transactions — a member's transaction history, managed by the admin
+-- -----------------------------------------------------------------------------
+create table if not exists transactions (
+  id uuid primary key default gen_random_uuid(),
+  member_email text not null,
+  name text not null,
+  datetime timestamptz not null default now(),
+  type text not null default 'debit',
+  status text not null default 'successful',
+  amount numeric not null default 0,
+  category text not null default 'General',
+  created_at timestamptz not null default now()
+);
+
+create index if not exists idx_transactions_member_email on transactions (member_email);
 
 -- -----------------------------------------------------------------------------
 -- Seed the content tables from the current static defaults so the live site has

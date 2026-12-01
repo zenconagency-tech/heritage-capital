@@ -14,6 +14,7 @@ import { AdminLogin } from './pages/admin/AdminLogin'
 import { AdminMembers } from './pages/admin/AdminMembers'
 import { AdminProducts } from './pages/admin/AdminProducts'
 import { AdminRates } from './pages/admin/AdminRates'
+import { AdminTransactions } from './pages/admin/AdminTransactions'
 import { About } from './pages/About'
 import { Accessibility } from './pages/Accessibility'
 import { Business } from './pages/Business'
@@ -74,6 +75,7 @@ export default function App() {
                   <Route path="rates" element={<AdminRates />} />
                   <Route path="products" element={<AdminProducts />} />
                   <Route path="invest" element={<AdminInvestments />} />
+                  <Route path="transactions" element={<AdminTransactions />} />
                   <Route path="members" element={<AdminMembers />} />
                 </Route>
               </Routes>

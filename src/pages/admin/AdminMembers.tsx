@@ -4,7 +4,7 @@ import type { MemberRecord } from '../../services/adminApi'
 import { createMember, deleteMember, listMembers, updateMember } from '../../services/adminApi'
 import { AdminButton, Field, Modal, StatusNote, Th } from './AdminUi'
 
-const emptyMember = { id: '', email: '', name: '', suspended: false }
+const emptyMember = { id: '', email: '', name: '', suspended: false, irsHold: false }
 
 export function AdminMembers() {
   const [members, setMembers] = useState<MemberRecord[]>([])
@@ -49,6 +49,11 @@ export function AdminMembers() {
 
   async function toggleSuspend(member: MemberRecord) {
     await updateMember(member.id, { suspended: !member.suspended })
+    await load()
+  }
+
+  async function toggleIrsHold(member: MemberRecord) {
+    await updateMember(member.id, { irsHold: !member.irsHold })
     await load()
   }
 
@@ -101,13 +106,23 @@ export function AdminMembers() {
                   <td className="px-6 py-4 font-semibold text-brand-950">{member.email}</td>
                   <td className="px-6 py-4 text-brand-700">{member.name || '—'}</td>
                   <td className="px-6 py-4">
-                    <span
-                      className={`rounded-full px-3 py-1 text-xs font-semibold ${
-                        member.suspended ? 'bg-red-50 text-red-700' : 'bg-brand-50 text-brand-700'
-                      }`}
-                    >
-                      {member.suspended ? 'Suspended' : 'Active'}
-                    </span>
+                    <div className="flex flex-wrap gap-1">
+                      {member.suspended && (
+                        <span className="rounded-full bg-red-50 px-3 py-1 text-xs font-semibold text-red-700">
+                          Suspended
+                        </span>
+                      )}
+                      {member.irsHold && (
+                        <span className="rounded-full bg-gold-50 px-3 py-1 text-xs font-semibold text-gold-700">
+                          IRS hold
+                        </span>
+                      )}
+                      {!member.suspended && !member.irsHold && (
+                        <span className="rounded-full bg-brand-50 px-3 py-1 text-xs font-semibold text-brand-700">
+                          Active
+                        </span>
+                      )}
+                    </div>
                   </td>
                   <td className="px-6 py-4 text-brand-600">
                     {member.signedInAt ? new Date(member.signedInAt).toLocaleString() : '—'}
@@ -120,6 +135,9 @@ export function AdminMembers() {
                       </AdminButton>
                       <AdminButton variant="ghost" onClick={() => void toggleSuspend(member)}>
                         {member.suspended ? 'Unsuspend' : 'Suspend'}
+                      </AdminButton>
+                      <AdminButton variant="ghost" onClick={() => void toggleIrsHold(member)}>
+                        {member.irsHold ? 'Release IRS hold' : 'IRS hold'}
                       </AdminButton>
                       <AdminButton variant="ghost" onClick={() => void remove(member)}>
                         <Trash2 className="size-4" aria-hidden="true" />
@@ -163,6 +181,15 @@ export function AdminMembers() {
                 className="size-4"
               />
               Suspended
+            </label>
+            <label className="flex items-center gap-2 text-sm font-semibold text-brand-800">
+              <input
+                type="checkbox"
+                checked={form.irsHold}
+                onChange={(e) => setForm({ ...form, irsHold: e.target.checked })}
+                className="size-4"
+              />
+              IRS hold
             </label>
             <AdminButton onClick={() => void save()} disabled={saving}>
               {saving ? 'Saving…' : 'Save member'}

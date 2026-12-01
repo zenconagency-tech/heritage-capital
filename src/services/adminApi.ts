@@ -23,6 +23,7 @@ export type MemberRecord = {
   email: string
   name: string
   suspended: boolean
+  irsHold: boolean
   signedInAt: string
   createdAt: string
 }
@@ -34,6 +35,18 @@ export type InvestmentRecord = {
   name: string
   units: number
   costBasisUsd: number
+  createdAt: string
+}
+
+export type TransactionRecord = {
+  id: string
+  memberEmail: string
+  name: string
+  dateTime: string
+  type: 'debit' | 'credit'
+  status: 'successful' | 'pending' | 'failed'
+  amount: number
+  category: string
   createdAt: string
 }
 
@@ -207,4 +220,27 @@ export async function updateInvestment(id: string, payload: Partial<Omit<Investm
 
 export async function deleteInvestment(id: string) {
   return request<{ success: boolean }>(`/api/admin/investments/${id}`, { method: 'DELETE' })
+}
+
+// --- Transactions -----------------------------------------------------------
+export async function listTransactions() {
+  return request<TransactionRecord[]>('/api/admin/transactions')
+}
+
+export async function createTransaction(payload: Omit<TransactionRecord, 'id' | 'createdAt'>) {
+  return request<TransactionRecord>('/api/admin/transactions', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  })
+}
+
+export async function updateTransaction(id: string, payload: Partial<Omit<TransactionRecord, 'id' | 'createdAt'>>) {
+  return request<TransactionRecord>(`/api/admin/transactions/${id}`, {
+    method: 'PUT',
+    body: JSON.stringify(payload),
+  })
+}
+
+export async function deleteTransaction(id: string) {
+  return request<{ success: boolean }>(`/api/admin/transactions/${id}`, { method: 'DELETE' })
 }

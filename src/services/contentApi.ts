@@ -88,3 +88,24 @@ export async function fetchMemberInvestments(email: string): Promise<MemberInves
     return []
   }
 }
+
+export type MemberStatus = {
+  irsHold: boolean
+  suspended: boolean
+}
+
+export async function fetchMemberStatus(email: string): Promise<MemberStatus> {
+  if (!email) return { irsHold: false, suspended: false }
+  try {
+    const response = await fetch(`/api/members/status?email=${encodeURIComponent(email)}`, {
+      headers: { Accept: 'application/json' },
+    })
+    if (!response.ok) return { irsHold: false, suspended: false }
+    const contentType = response.headers.get('content-type') ?? ''
+    if (!contentType.includes('application/json')) return { irsHold: false, suspended: false }
+    const data = (await response.json()) as { irsHold?: boolean; suspended?: boolean }
+    return { irsHold: Boolean(data.irsHold), suspended: Boolean(data.suspended) }
+  } catch {
+    return { irsHold: false, suspended: false }
+  }
+}
