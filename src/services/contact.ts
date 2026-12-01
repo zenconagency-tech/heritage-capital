@@ -21,15 +21,28 @@ export async function submitContact(payload: ContactPayload): Promise<ContactRes
       body: JSON.stringify(payload),
     })
 
+    const contentType = response.headers.get('content-type') ?? ''
+
     if (!response.ok) {
       let error = 'We could not send your message right now. Please try again shortly.'
-      try {
-        const data = (await response.json()) as { error?: string }
-        if (data?.error) error = data.error
-      } catch {
-        // ignore non-JSON error bodies
+      if (contentType.includes('application/json')) {
+        try {
+          const data = (await response.json()) as { error?: string }
+          if (data?.error) error = data.error
+        } catch {
+          // ignore unparseable error bodies
+        }
       }
       return { ok: false, error }
+    }
+
+    // A static host may rewrite unknown POST routes to index.html. Treat an
+    // HTML "success" as a missing backend rather than a delivered message.
+    if (contentType.includes('text/html')) {
+      return {
+        ok: false,
+        error: 'The contact form is not available right now. Please email us directly.',
+      }
     }
 
     return { ok: true }

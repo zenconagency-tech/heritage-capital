@@ -2,6 +2,8 @@
 
 A polished, fully interactive front-end demo for a fictional community bank. Built with **React 19, TypeScript, Vite 8, Tailwind CSS 4, and react-router**.
 
+Live demo: https://heritage-capital.zencon-agency.workers.dev
+
 > **Demo brand notice.** Heritage Capital is an illustrative brand. Rates, balances, holdings, contact details, and legal copy are examples only and do not constitute an offer. No real accounts, deposits, loans, or trades exist.
 
 ## What's included
@@ -35,6 +37,7 @@ Copy `.env.example` to `.env` for local builds. Client vars are prefixed with `V
 
 | Variable | Purpose | Default |
 | --- | --- | --- |
+| `VITE_SITE_URL` | Canonical origin for `canonical`/`og:url` tags | production workers.dev URL |
 | `VITE_CONTACT_ENDPOINT` | URL the contact form posts to | `/api/contact` |
 | `VITE_MARKET_DATA_ENDPOINT` | Optional live quotes endpoint | demo feed |
 | `VITE_MARKET_DATA_TOKEN` | Bearer token for quotes | — |
@@ -51,22 +54,19 @@ Copy `.env.example` to `.env` for local builds. Client vars are prefixed with `V
 
 If the function env vars are missing, the form returns a clear error and surfaces a direct `mailto:` fallback instead of failing silently.
 
-## Deploying to Netlify
+## Deploying to Cloudflare Pages
 
-This is a standalone repository with a `netlify.toml` at the root.
+This is a static SPA, so Cloudflare Pages serves it directly.
 
-1. Create a new Netlify site from this repository.
-2. Leave **Base directory** blank (the repo root is the project).
-3. Build command and publish directory come from `netlify.toml` (`npm ci && npm run build` → `dist`).
-4. Add the function env vars above under **Site settings → Environment variables**.
-5. Deploy. SPA deep links (e.g. `/investments/stocks`) are handled by the `/*` → `index.html` rewrite.
+1. In the Cloudflare dashboard, go to **Workers & Pages → Create → Pages → Connect to Git** and pick this repository.
+2. Set **Build command** to `npm ci && npm run build` and **Build output directory** to `dist`.
+3. Deploy. SPA deep links (e.g. `/investments/stocks`) are handled by `public/_redirects` (`/* /index.html 200`).
 
-To test the function locally, use the Netlify CLI:
+If you later add a backend, put the contact handler in a `functions/` directory (Cloudflare Pages Functions). Without one, the form shows a direct `mailto:` fallback instead of pretending to send.
 
-```bash
-npm install -g netlify-cli
-netlify dev
-```
+### Alternative: Netlify
+
+A `netlify.toml` and `netlify/functions/contact.mjs` (Resend) are included for Netlify. Import the repo, leave **Base directory** blank, and the build/publish settings come from `netlify.toml`. Add the function env vars above under **Site settings → Environment variables**. To test the function locally, run `netlify dev` via the Netlify CLI.
 
 ### Using a different backend
 

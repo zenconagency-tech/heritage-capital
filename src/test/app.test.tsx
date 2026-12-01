@@ -88,7 +88,11 @@ describe('Heritage Capital interactions', () => {
 
   it('submits the contact form and shows a success message', async () => {
     const user = userEvent.setup()
-    const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ ok: true }) })
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      headers: { get: () => 'application/json' },
+      json: async () => ({ ok: true }),
+    })
     vi.stubGlobal('fetch', fetchMock)
     render(<App />)
 
@@ -103,6 +107,31 @@ describe('Heritage Capital interactions', () => {
 
     expect(await screen.findByRole('heading', { name: 'Message sent' })).toBeTruthy()
     expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('treats an HTML fallback from a static host as a failed send', async () => {
+    const user = userEvent.setup()
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      headers: { get: () => 'text/html; charset=utf-8' },
+      json: async () => {
+        throw new Error('not json')
+      },
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    render(<App />)
+
+    await user.click(within(screen.getByRole('banner')).getByRole('link', { name: 'Contact' }))
+
+    await user.type(screen.getByLabelText('Full name'), 'Ada Lovelace')
+    await user.type(screen.getByLabelText('Email address'), 'ada@example.com')
+    await user.selectOptions(screen.getByLabelText('What can we help with?'), 'personal')
+    await user.type(screen.getByLabelText('Message'), 'I would like to open a savings account.')
+
+    await user.click(screen.getByRole('button', { name: 'Send message' }))
+
+    expect(await screen.findByRole('alert')).toBeTruthy()
+    expect(screen.queryByRole('heading', { name: 'Message sent' })).toBeNull()
   })
 
   it('signs in and lands on the demo dashboard', async () => {

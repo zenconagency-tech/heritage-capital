@@ -60,6 +60,16 @@ export function Contact() {
             <p className="mt-2 text-sm leading-7 text-brand-600">
               Share a few details and we'll point you in the right direction.
             </p>
+            <p className="mt-4 rounded-2xl bg-gold-50 px-4 py-3 text-xs leading-6 text-brand-700">
+              This demo form isn't connected to an inbox yet. For a reply, email{' '}
+              <a
+                className="font-semibold underline decoration-gold-300 underline-offset-4"
+                href={`mailto:${contactInfo.email}`}
+              >
+                {contactInfo.email}
+              </a>
+              .
+            </p>
 
             {status === 'success' ? (
               <div role="status" className="mt-8 rounded-3xl bg-brand-50 p-8">
