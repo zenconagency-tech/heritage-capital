@@ -1,0 +1,325 @@
+import { Check, Clock3, Mail, MapPin, Phone, Quote, ShieldCheck, Smartphone, Sparkles, TrendingUp } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
+import { Button } from '../components/Button'
+import { CtaBanner } from '../components/CtaBanner'
+import { FeatureGrid } from '../components/FeatureGrid'
+import { RateCard } from '../components/RateCard'
+import { SectionHeading } from '../components/SectionHeading'
+import { ServiceCard } from '../components/ServiceCard'
+import { StatsStrip } from '../components/StatsStrip'
+import { contactInfo, principles, rates, services, testimonials } from '../data/site'
+
+const chartBars = [38, 52, 44, 70, 58, 82, 94]
+
+function HeroDashboard() {
+  const { t } = useTranslation()
+
+  return (
+    <div className="relative">
+      <div className="absolute -inset-8 rounded-full bg-gold-400/10 blur-3xl" aria-hidden="true" />
+      <div className="relative rounded-[2rem] border border-white/15 bg-white p-6 text-brand-950 shadow-soft sm:p-8">
+        <div className="flex items-center justify-between">
+          <span className="text-xs font-semibold uppercase tracking-[0.16em] text-brand-500">
+            Heritage dashboard
+          </span>
+            <span className="inline-flex items-center gap-2 rounded-full bg-brand-50 px-3 py-1.5 text-xs font-medium text-brand-700">
+              <span className="size-2 rounded-full bg-brand-500" aria-hidden="true" />
+              {t('invest.live')}
+            </span>
+        </div>
+
+        <div className="mt-8 flex items-end justify-between gap-4">
+          <div>
+            <p className="text-sm text-brand-500">Total balance</p>
+            <p className="mt-1 font-display text-4xl font-semibold tracking-tight sm:text-5xl">
+              $124,580.20
+            </p>
+          </div>
+          <span className="grid size-12 place-items-center rounded-2xl bg-brand-50 text-brand-700">
+            <TrendingUp className="size-6" aria-hidden="true" />
+          </span>
+        </div>
+
+        <div className="mt-8 flex h-28 items-end gap-2" aria-hidden="true">
+          {chartBars.map((height, index) => (
+            <div key={index} className="relative h-full flex-1 overflow-hidden rounded-t-lg bg-brand-100">
+              <div
+                className={`absolute right-0 bottom-0 left-0 rounded-t-lg ${
+                  index === chartBars.length - 1 ? 'bg-gold-300' : 'bg-brand-500'
+                }`}
+                style={{ height: `${height}%` }}
+              />
+            </div>
+          ))}
+        </div>
+
+        <div className="mt-7 grid grid-cols-2 gap-3">
+          <div className="rounded-2xl border border-brand-100 p-4">
+            <Smartphone className="size-5 text-brand-600" aria-hidden="true" />
+            <p className="mt-3 text-xs font-semibold uppercase tracking-[0.12em] text-brand-500">
+              Mobile deposit
+            </p>
+            <p className="mt-1 text-sm font-semibold">Available now</p>
+          </div>
+          <div className="rounded-2xl border border-brand-100 p-4">
+            <ShieldCheck className="size-5 text-brand-600" aria-hidden="true" />
+            <p className="mt-3 text-xs font-semibold uppercase tracking-[0.12em] text-brand-500">
+              Card controls
+            </p>
+            <p className="mt-1 text-sm font-semibold">You're in charge</p>
+          </div>
+        </div>
+
+        <div className="mt-6 border-t border-brand-100 pt-5">
+          <p className="text-xs font-semibold uppercase tracking-[0.14em] text-brand-500">
+            Recent activity
+          </p>
+          <div className="mt-3 flex items-center justify-between text-sm">
+            <span className="font-medium">Payroll deposit</span>
+            <span className="font-semibold text-brand-700">+$3,240.00</span>
+          </div>
+          <div className="mt-2 flex items-center justify-between text-sm">
+            <span className="font-medium">Heritage Savings</span>
+            <span className="font-semibold">−$500.00</span>
+          </div>
+        </div>
+      </div>
+
+      <div className="absolute -right-3 -bottom-6 max-w-[220px] rounded-2xl border border-gold-200 bg-gold-50 p-4 shadow-card sm:-right-6">
+        <p className="text-xs font-semibold uppercase tracking-[0.14em] text-brand-500">
+          Support rating
+        </p>
+        <p className="mt-1 font-display text-lg font-semibold text-brand-950">4.9/5 rating</p>
+        <p className="mt-1 text-xs text-brand-600">From 1,200+ recent reviews</p>
+      </div>
+    </div>
+  )
+}
+
+export function Home() {
+  const { t } = useTranslation()
+
+  return (
+    <>
+      <section className="hero-grid relative overflow-hidden bg-brand-950 text-white">
+        <div className="container-page relative grid gap-16 py-20 lg:grid-cols-[1.05fr_0.95fr] lg:items-center lg:py-28">
+          <div>
+            <span className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-4 py-2 text-xs font-semibold uppercase tracking-[0.16em] text-gold-200">
+              <Sparkles className="size-4" aria-hidden="true" />
+              {t('home.badge')}
+            </span>
+            <h1 className="mt-7 text-5xl leading-[1.02] font-semibold tracking-tight sm:text-6xl lg:text-[4.25rem]">
+              {t('home.titleA')}{' '}
+              <span className="text-gold-300">{t('home.titleB')}</span>
+            </h1>
+            <p className="mt-6 max-w-xl text-lg leading-8 text-brand-100">
+              {t('home.heroDesc')}
+            </p>
+            <div className="mt-9 flex flex-wrap gap-3">
+              <Button to="/contact" variant="light" size="lg" showArrow>
+                {t('actions.openAccount')}
+              </Button>
+              <Button
+                to="/personal"
+                variant="ghost"
+                size="lg"
+                className="text-white hover:bg-white/10"
+              >
+                {t('actions.exploreBanking')}
+              </Button>
+            </div>
+            <div className="mt-10 flex flex-wrap gap-x-6 gap-y-3 text-sm text-brand-200">
+              <span className="inline-flex items-center gap-2">
+                <Check className="size-4 text-gold-300" aria-hidden="true" />
+                {t('home.benefit1')}
+              </span>
+              <span className="inline-flex items-center gap-2">
+                <Check className="size-4 text-gold-300" aria-hidden="true" />
+                {t('home.benefit2')}
+              </span>
+              <span className="inline-flex items-center gap-2">
+                <Check className="size-4 text-gold-300" aria-hidden="true" />
+                {t('home.benefit3')}
+              </span>
+            </div>
+          </div>
+          <HeroDashboard />
+        </div>
+      </section>
+
+      <StatsStrip />
+
+      <section className="container-page py-20 sm:py-24">
+        <SectionHeading
+          eyebrow={t('home.ratesEyebrow')}
+          title={t('home.ratesTitle')}
+          description={t('home.ratesDesc')}
+        />
+        <div className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+          {rates.map((rate) => (
+            <RateCard key={rate.product} {...rate} />
+          ))}
+        </div>
+        <p className="mt-6 text-xs leading-5 text-brand-500">
+          *Annual Percentage Yield/Annual Percentage Rate shown for illustration. Rates are subject
+          to change and may vary by qualification and term. Full disclosures provided before
+          account opening.
+        </p>
+      </section>
+
+      <section className="bg-sand-50 py-20 sm:py-24">
+        <div className="container-page">
+          <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
+            <SectionHeading
+              eyebrow={t('home.servicesEyebrow')}
+              title={t('home.servicesTitle')}
+              description={t('home.servicesDesc')}
+            />
+            <Button to="/contact" variant="secondary" showArrow>
+              {t('actions.findYourFit')}
+            </Button>
+          </div>
+          <div className="mt-10 grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+            {services.map((service) => (
+              <ServiceCard key={service.title} {...service} />
+            ))}
+          </div>
+        </div>
+      </section>
+
+      <section className="container-page py-20 sm:py-24">
+        <div className="grid overflow-hidden rounded-[2rem] shadow-soft lg:grid-cols-2">
+          <div className="hero-grid bg-brand-950 p-10 text-white sm:p-12">
+            <p className="eyebrow text-gold-300">{t('home.onboardingEyebrow')}</p>
+            <h2 className="mt-3 text-3xl leading-tight font-semibold sm:text-4xl">
+              {t('home.onboardingTitle')}
+            </h2>
+            <p className="mt-4 text-base leading-7 text-brand-100">
+              {t('home.onboardingDesc')}
+            </p>
+            <ul className="mt-8 space-y-4 text-sm text-brand-100">
+              {[
+                'Digital banking that just works',
+                'Alerts and controls from day one',
+                'A specialist who knows your name',
+              ].map((item) => (
+                <li key={item} className="flex items-center gap-3">
+                  <span className="grid size-6 place-items-center rounded-full bg-white/10 text-gold-200">
+                    <Check className="size-3.5" aria-hidden="true" />
+                  </span>
+                  {item}
+                </li>
+              ))}
+            </ul>
+            <Button to="/contact" variant="light" className="mt-9" showArrow>
+              {t('actions.getStarted')}
+            </Button>
+          </div>
+          <div className="flex flex-col justify-center bg-gold-50 p-10 sm:p-12">
+            <p className="font-display text-6xl font-semibold text-brand-950">08</p>
+            <p className="mt-2 text-sm font-semibold uppercase tracking-[0.18em] text-brand-600">
+              Minutes to open
+            </p>
+            <p className="mt-6 max-w-md text-base leading-7 text-brand-700">
+              Our application asks only for what we need, then shows you exactly what happens next.
+              No mystery steps and no pressure to buy more than you need.
+            </p>
+            <div className="mt-10 grid grid-cols-2 gap-4">
+              <div className="rounded-2xl bg-white p-5 shadow-card">
+                <p className="font-display text-2xl font-semibold text-brand-950">$0</p>
+                <p className="mt-1 text-xs text-brand-600">Monthly maintenance</p>
+              </div>
+              <div className="rounded-2xl bg-white p-5 shadow-card">
+                <p className="font-display text-2xl font-semibold text-brand-950">24/7</p>
+                <p className="mt-1 text-xs text-brand-600">Digital access</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section className="container-page pb-20 sm:pb-24">
+        <SectionHeading
+          eyebrow={t('home.approachEyebrow')}
+          title={t('home.approachTitle')}
+          description={t('home.approachDesc')}
+          align="center"
+        />
+        <div className="mt-10">
+          <FeatureGrid items={principles} columns={4} tone="soft" />
+        </div>
+      </section>
+
+      <section className="bg-brand-50 py-20 sm:py-24">
+        <div className="container-page">
+          <SectionHeading
+            eyebrow={t('home.storiesEyebrow')}
+            title={t('home.storiesTitle')}
+            description={t('home.storiesDesc')}
+            align="center"
+          />
+          <div className="mt-10 grid gap-6 lg:grid-cols-3">
+            {testimonials.map(({ quote, name, role, initials }) => (
+              <figure key={name} className="surface-card flex h-full flex-col p-7">
+                <Quote className="size-8 text-gold-400" aria-hidden="true" />
+                <blockquote className="mt-5 flex-1 text-base leading-7 text-brand-700">
+                  “{quote}”
+                </blockquote>
+                <figcaption className="mt-7 flex items-center gap-3 border-t border-brand-100 pt-5">
+                  <span className="grid size-10 place-items-center rounded-full bg-brand-950 text-xs font-semibold text-gold-200">
+                    {initials}
+                  </span>
+                  <span>
+                    <span className="block text-sm font-semibold text-brand-950">{name}</span>
+                    <span className="block text-xs text-brand-500">{role}</span>
+                  </span>
+                </figcaption>
+              </figure>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      <section className="container-page py-20 sm:py-24">
+        <SectionHeading
+          eyebrow={t('home.contactEyebrow')}
+          title={t('home.contactTitle')}
+          description={t('home.contactDesc')}
+        />
+        <div className="mt-10 grid gap-5 md:grid-cols-3">
+          <div className="surface-card p-6">
+            <Clock3 className="size-6 text-brand-600" aria-hidden="true" />
+            <h3 className="mt-4 text-lg font-semibold">At the branch</h3>
+            <p className="mt-2 text-sm text-brand-600">{contactInfo.hours}</p>
+            <p className="text-sm text-brand-600">Saturday, 9:00 AM–1:00 PM MT</p>
+          </div>
+          <div className="surface-card p-6">
+            <Phone className="size-6 text-brand-600" aria-hidden="true" />
+            <h3 className="mt-4 text-lg font-semibold">By phone</h3>
+            <p className="mt-2 text-sm text-brand-600">{contactInfo.phone}</p>
+            <p className="text-sm text-brand-600">A real person, seven days a week</p>
+          </div>
+          <div className="surface-card p-6">
+            <Mail className="size-6 text-brand-600" aria-hidden="true" />
+            <h3 className="mt-4 text-lg font-semibold">In your inbox</h3>
+            <p className="mt-2 text-sm text-brand-600">{contactInfo.email}</p>
+            <p className="text-sm text-brand-600">A thoughtful reply within one business day</p>
+          </div>
+        </div>
+        <p className="mt-6 flex items-center gap-2 text-sm text-brand-600">
+          <MapPin className="size-4 text-brand-500" aria-hidden="true" />
+          {contactInfo.address}
+        </p>
+      </section>
+
+      <CtaBanner
+        title={t('home.ctaTitle')}
+        description={t('home.ctaDesc')}
+        primaryLabel={t('actions.openAccount')}
+        primaryTo="/contact"
+        secondaryLabel={t('nav.about')}
+        secondaryTo="/about"
+      />
+    </>
+  )
+}

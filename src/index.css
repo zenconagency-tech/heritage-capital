@@ -1,0 +1,109 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Inter", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --font-display: "Iowan Old Style", "Palatino Linotype", "Book Antiqua", Georgia, serif;
+
+  --color-brand-50: #f3f7fb;
+  --color-brand-100: #e4eef6;
+  --color-brand-200: #c8dceb;
+  --color-brand-300: #97bdd4;
+  --color-brand-400: #6094b5;
+  --color-brand-500: #3c7699;
+  --color-brand-600: #2b5d7c;
+  --color-brand-700: #254c66;
+  --color-brand-800: #203e54;
+  --color-brand-900: #162d3e;
+  --color-brand-950: #0a1b28;
+
+  --color-gold-50: #fbf8ef;
+  --color-gold-100: #f5ecd3;
+  --color-gold-200: #ebd9a8;
+  --color-gold-300: #dec278;
+  --color-gold-400: #cfaa52;
+  --color-gold-500: #b98f34;
+  --color-gold-600: #9a7129;
+  --color-gold-700: #7b5626;
+  --color-gold-800: #654625;
+  --color-gold-900: #543b23;
+
+  --color-sand-50: #fbf9f5;
+  --color-sand-100: #f5f0e7;
+  --color-sand-200: #ebe1d0;
+
+  --shadow-card: 0 18px 50px -30px rgba(10, 27, 40, 0.45);
+  --shadow-soft: 0 30px 90px -45px rgba(10, 27, 40, 0.5);
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+  }
+
+  body {
+    @apply bg-white font-sans text-brand-950 antialiased;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    @apply font-display tracking-tight;
+  }
+
+  ::selection {
+    @apply bg-gold-200 text-brand-950;
+  }
+
+  :focus-visible {
+    outline: 3px solid var(--color-gold-400);
+    outline-offset: 3px;
+  }
+}
+
+@layer components {
+  .container-page {
+    @apply mx-auto w-full max-w-7xl px-5 sm:px-8 lg:px-12;
+  }
+
+  .eyebrow {
+    @apply text-xs font-semibold uppercase tracking-[0.22em] text-brand-600;
+  }
+
+  .surface-card {
+    @apply rounded-3xl border border-brand-100 bg-white shadow-card;
+  }
+
+  .input-field {
+    @apply mt-2 w-full rounded-xl border border-brand-200 bg-white px-4 py-3 text-sm text-brand-950 placeholder:text-brand-400 focus:border-brand-600 focus:ring-2 focus:ring-brand-200 focus:outline-none;
+  }
+
+  .hero-grid {
+    background-image:
+      linear-gradient(to right, rgba(255, 255, 255, 0.06) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(255, 255, 255, 0.06) 1px, transparent 1px),
+      radial-gradient(circle at 75% 20%, rgba(207, 170, 82, 0.22), transparent 34%);
+    background-size: 44px 44px, 44px 44px, 100% 100%;
+  }
+
+  .soft-grid {
+    background-image:
+      linear-gradient(to right, rgba(10, 27, 40, 0.045) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(10, 27, 40, 0.045) 1px, transparent 1px);
+    background-size: 36px 36px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

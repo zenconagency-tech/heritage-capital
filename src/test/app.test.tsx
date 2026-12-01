@@ -1,0 +1,121 @@
+import { render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import App from '../App'
+
+afterEach(() => {
+  vi.unstubAllGlobals()
+})
+
+describe('Heritage Capital interactions', () => {
+  it('navigates through header links into investment pages', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+
+    await user.click(within(screen.getByRole('banner')).getByRole('link', { name: 'Invest' }))
+
+    expect(screen.getByRole('heading', { name: 'Markets, in one clear view.' })).toBeTruthy()
+
+    await user.click(screen.getByRole('link', { name: /Stocks/ }))
+
+    expect(screen.getByRole('heading', { name: 'Stocks' })).toBeTruthy()
+    expect(screen.getByRole('table')).toBeTruthy()
+  })
+
+  it('switches language from the header', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+
+    expect(within(screen.getByRole('banner')).getByRole('link', { name: 'Invest' })).toBeTruthy()
+
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Language' }), 'es')
+
+    await waitFor(() => {
+      expect(within(screen.getByRole('banner')).getByRole('link', { name: 'Invertir' })).toBeTruthy()
+    })
+    expect(document.documentElement.lang).toBe('es')
+    expect(localStorage.getItem('heritage-language')).toBe('es')
+  })
+
+  it('switches display currency and updates the currencies page', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+
+    await user.click(within(screen.getByRole('banner')).getByRole('link', { name: 'Currencies' }))
+
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Display currency' }), 'EUR')
+
+    await waitFor(() => {
+      expect(screen.getByText(/Display currency: EUR/)).toBeTruthy()
+    })
+    expect(document.documentElement.dataset.currency).toBe('EUR')
+  })
+
+  it('opens the mobile menu and signs in from it', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+
+    const toggle = screen.getByRole('button', { name: 'Open menu' })
+    await user.click(toggle)
+
+    expect(toggle.getAttribute('aria-expanded')).toBe('true')
+
+    const mobileNav = screen.getByRole('navigation', { name: 'Mobile navigation' })
+    await user.click(within(mobileNav).getByRole('link', { name: 'Sign in' }))
+
+    expect(screen.getByRole('heading', { name: 'Sign in to Heritage Capital.' })).toBeTruthy()
+  })
+
+  it('refreshes market quotes', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+
+    await user.click(within(screen.getByRole('banner')).getByRole('link', { name: 'Invest' }))
+
+    await user.click(screen.getByRole('button', { name: 'Refresh' }))
+
+    expect(screen.getAllByRole('row').length).toBeGreaterThan(1)
+  })
+
+  it('opens legal pages from footer links', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+
+    await user.click(within(screen.getByRole('contentinfo')).getByRole('link', { name: 'Disclosures' }))
+
+    expect(screen.getByRole('heading', { name: /Disclosures/ })).toBeTruthy()
+  })
+
+  it('submits the contact form and shows a success message', async () => {
+    const user = userEvent.setup()
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ ok: true }) })
+    vi.stubGlobal('fetch', fetchMock)
+    render(<App />)
+
+    await user.click(within(screen.getByRole('banner')).getByRole('link', { name: 'Contact' }))
+
+    await user.type(screen.getByLabelText('Full name'), 'Ada Lovelace')
+    await user.type(screen.getByLabelText('Email address'), 'ada@example.com')
+    await user.selectOptions(screen.getByLabelText('What can we help with?'), 'personal')
+    await user.type(screen.getByLabelText('Message'), 'I would like to open a savings account.')
+
+    await user.click(screen.getByRole('button', { name: 'Send message' }))
+
+    expect(await screen.findByRole('heading', { name: 'Message sent' })).toBeTruthy()
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('signs in and lands on the demo dashboard', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+
+    await user.click(within(screen.getByRole('banner')).getByRole('link', { name: 'Sign in' }))
+
+    await user.type(screen.getByLabelText('Email address'), 'member@example.com')
+    await user.type(screen.getByLabelText('Password'), 'password123')
+    await user.click(screen.getByRole('button', { name: 'Sign in' }))
+
+    expect(await screen.findByRole('heading', { name: /Welcome back, member\./ })).toBeTruthy()
+    expect(within(screen.getByRole('banner')).getByRole('link', { name: 'Dashboard' })).toBeTruthy()
+  })
+})
