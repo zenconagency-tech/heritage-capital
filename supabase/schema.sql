@@ -80,8 +80,11 @@ create table if not exists members (
   id uuid primary key default gen_random_uuid(),
   email text not null unique,
   name text not null default '',
+  status text not null default 'pending',
   suspended boolean not null default false,
   irs_hold boolean not null default false,
+  account_number text,
+  routing_number text,
   signed_in_at timestamptz not null default now(),
   created_at timestamptz not null default now()
 );

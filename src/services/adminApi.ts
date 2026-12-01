@@ -18,12 +18,17 @@ export async function trackMemberSignIn(email: string) {
 
 export type AdminSession = { email: string; isAdmin: boolean }
 
+export type MemberStatus = 'pending' | 'approved' | 'rejected'
+
 export type MemberRecord = {
   id: string
   email: string
   name: string
+  status: MemberStatus
   suspended: boolean
   irsHold: boolean
+  accountNumber: string | null
+  routingNumber: string | null
   signedInAt: string
   createdAt: string
 }

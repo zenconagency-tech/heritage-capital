@@ -268,8 +268,11 @@ const memberRow = (row) => ({
   id: row.id,
   email: row.email,
   name: row.name ?? '',
+  status: row.status ?? 'pending',
   suspended: Boolean(row.suspended),
   irsHold: Boolean(row.irs_hold),
+  accountNumber: row.account_number ?? null,
+  routingNumber: row.routing_number ?? null,
   signedInAt: row.signed_in_at,
   createdAt: row.created_at,
 })
@@ -347,7 +350,14 @@ async function trackMember(supabase, body) {
   if (existing) {
     await supabase.from('members').update({ signed_in_at: new Date().toISOString() }).eq('id', existing.id)
   } else {
-    await supabase.from('members').insert({ email, name: '', signed_in_at: new Date().toISOString() })
+    await supabase.from('members').insert({
+      email,
+      name: '',
+      status: 'pending',
+      account_number: generateAccountNumber(),
+      routing_number: generateRoutingNumber(),
+      signed_in_at: new Date().toISOString(),
+    })
   }
   return json(200, { ok: true })
 }
@@ -369,14 +379,20 @@ async function handleMemberInvestments(supabase, email) {
 async function handleMemberStatus(supabase, email) {
   const notConfigured = requireBackend(supabase)
   if (notConfigured) return notConfigured
-  if (!email) return json(200, { irsHold: false, suspended: false })
+  if (!email) return json(200, { irsHold: false, suspended: false, status: 'pending', accountNumber: null, routingNumber: null })
   const { data, error } = await supabase
     .from('members')
-    .select('irs_hold, suspended')
+    .select('irs_hold, suspended, status, account_number, routing_number')
     .eq('email', email)
     .maybeSingle()
   if (error) return json(500, { error: error.message })
-  return json(200, { irsHold: Boolean(data?.irs_hold), suspended: Boolean(data?.suspended) })
+  return json(200, {
+    irsHold: Boolean(data?.irs_hold),
+    suspended: Boolean(data?.suspended),
+    status: data?.status ?? 'pending',
+    accountNumber: data?.account_number ?? null,
+    routingNumber: data?.routing_number ?? null,
+  })
 }
 
 // --- Admin auth -------------------------------------------------------------
@@ -460,11 +476,34 @@ const rateTablePayload = (body) => ({
   updated_at: new Date().toISOString(),
 })
 
-const memberPayload = (body) => ({
-  email: String(body?.email ?? '').trim().toLowerCase(),
-  name: String(body?.name ?? '').trim(),
-  suspended: Boolean(body?.suspended),
-  irs_hold: Boolean(body?.irsHold),
+function generateAccountNumber() {
+  return String(Math.floor(100000000000 + Math.random() * 900000000000))
+}
+
+function generateRoutingNumber() {
+  return '0210000' + String(Math.floor(10 + Math.random() * 90))
+}
+
+const memberStatus = (body) =>
+  ['pending', 'approved', 'rejected'].includes(body?.status) ? body.status : undefined
+
+const memberPayload = (body) => {
+  const payload = {
+    email: String(body?.email ?? '').trim().toLowerCase(),
+    name: String(body?.name ?? '').trim(),
+    suspended: Boolean(body?.suspended),
+    irs_hold: Boolean(body?.irsHold),
+  }
+  const status = memberStatus(body)
+  if (status) payload.status = status
+  return payload
+}
+
+const memberCreatePayload = (body) => ({
+  ...memberPayload(body),
+  status: memberStatus(body) ?? 'pending',
+  account_number: generateAccountNumber(),
+  routing_number: generateRoutingNumber(),
 })
 
 const investmentPayload = (body) => ({
@@ -534,12 +573,14 @@ async function handleApi(request, env, url) {
     const mappers = { products: productRow, rates: rateRow, 'rate-rows': rateTableRow, members: memberRow, investments: investmentRow, transactions: transactionRow }
     const orderBy = { products: 'sort_order', rates: 'sort_order', 'rate-rows': 'sort_order', members: 'created_at', investments: 'created_at', transactions: 'datetime' }
     const payloads = { products: productPayload, rates: ratePayload, 'rate-rows': rateTablePayload, members: memberPayload, investments: investmentPayload, transactions: transactionPayload }
+    const createPayloads = { products: productPayload, rates: ratePayload, 'rate-rows': rateTablePayload, members: memberCreatePayload, investments: investmentPayload, transactions: transactionPayload }
     const table = tables[resource]
     const mapper = mappers[resource]
     const payloadFn = payloads[resource]
+    const createPayloadFn = createPayloads[resource]
 
     if (method === 'GET' && !id) return list(supabase, table, mapper, orderBy[resource])
-    if (method === 'POST' && !id) return create(supabase, table, payloadFn(body))
+    if (method === 'POST' && !id) return create(supabase, table, createPayloadFn(body))
     if (method === 'PUT' && id) return update(supabase, table, id, payloadFn(body))
     if (method === 'DELETE' && id) return remove(supabase, table, id)
   }

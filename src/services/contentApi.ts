@@ -92,20 +92,41 @@ export async function fetchMemberInvestments(email: string): Promise<MemberInves
 export type MemberStatus = {
   irsHold: boolean
   suspended: boolean
+  status: 'pending' | 'approved' | 'rejected'
+  accountNumber: string | null
+  routingNumber: string | null
 }
 
 export async function fetchMemberStatus(email: string): Promise<MemberStatus> {
-  if (!email) return { irsHold: false, suspended: false }
+  if (!email) {
+    return { irsHold: false, suspended: false, status: 'pending', accountNumber: null, routingNumber: null }
+  }
   try {
     const response = await fetch(`/api/members/status?email=${encodeURIComponent(email)}`, {
       headers: { Accept: 'application/json' },
     })
-    if (!response.ok) return { irsHold: false, suspended: false }
+    if (!response.ok) {
+      return { irsHold: false, suspended: false, status: 'pending', accountNumber: null, routingNumber: null }
+    }
     const contentType = response.headers.get('content-type') ?? ''
-    if (!contentType.includes('application/json')) return { irsHold: false, suspended: false }
-    const data = (await response.json()) as { irsHold?: boolean; suspended?: boolean }
-    return { irsHold: Boolean(data.irsHold), suspended: Boolean(data.suspended) }
+    if (!contentType.includes('application/json')) {
+      return { irsHold: false, suspended: false, status: 'pending', accountNumber: null, routingNumber: null }
+    }
+    const data = (await response.json()) as {
+      irsHold?: boolean
+      suspended?: boolean
+      status?: 'pending' | 'approved' | 'rejected'
+      accountNumber?: string | null
+      routingNumber?: string | null
+    }
+    return {
+      irsHold: Boolean(data.irsHold),
+      suspended: Boolean(data.suspended),
+      status: data.status ?? 'pending',
+      accountNumber: data.accountNumber ?? null,
+      routingNumber: data.routingNumber ?? null,
+    }
   } catch {
-    return { irsHold: false, suspended: false }
+    return { irsHold: false, suspended: false, status: 'pending', accountNumber: null, routingNumber: null }
   }
 }

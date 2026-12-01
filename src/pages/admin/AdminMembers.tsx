@@ -6,6 +6,18 @@ import { AdminButton, Field, Modal, StatusNote, Th } from './AdminUi'
 
 const emptyMember = { id: '', email: '', name: '', suspended: false, irsHold: false }
 
+function statusLabel(status: MemberRecord['status']) {
+  if (status === 'approved') return 'Approved'
+  if (status === 'rejected') return 'Rejected'
+  return 'Pending'
+}
+
+function statusBadgeStyle(status: MemberRecord['status']) {
+  if (status === 'approved') return 'bg-brand-50 text-brand-700'
+  if (status === 'rejected') return 'bg-red-50 text-red-700'
+  return 'bg-gold-50 text-gold-700'
+}
+
 export function AdminMembers() {
   const [members, setMembers] = useState<MemberRecord[]>([])
   const [loading, setLoading] = useState(true)
@@ -57,6 +69,11 @@ export function AdminMembers() {
     await load()
   }
 
+  async function setStatus(member: MemberRecord, status: 'approved' | 'rejected') {
+    await updateMember(member.id, { status })
+    await load()
+  }
+
   async function remove(member: MemberRecord) {
     if (!window.confirm(`Delete ${member.email}?`)) return
     await deleteMember(member.id)
@@ -95,6 +112,7 @@ export function AdminMembers() {
               <tr>
                 <Th>Email</Th>
                 <Th>Name</Th>
+                <Th>Account</Th>
                 <Th>Status</Th>
                 <Th>Last sign-in</Th>
                 <Th>Actions</Th>
@@ -106,7 +124,20 @@ export function AdminMembers() {
                   <td className="px-6 py-4 font-semibold text-brand-950">{member.email}</td>
                   <td className="px-6 py-4 text-brand-700">{member.name || '—'}</td>
                   <td className="px-6 py-4">
+                    <span className="block font-mono text-sm text-brand-950">
+                      {member.accountNumber ?? '—'}
+                    </span>
+                    <span className="block text-xs text-brand-500">
+                      Routing {member.routingNumber ?? '—'}
+                    </span>
+                  </td>
+                  <td className="px-6 py-4">
                     <div className="flex flex-wrap gap-1">
+                      <span
+                        className={`rounded-full px-3 py-1 text-xs font-semibold ${statusBadgeStyle(member.status)}`}
+                      >
+                        {statusLabel(member.status)}
+                      </span>
                       {member.suspended && (
                         <span className="rounded-full bg-red-50 px-3 py-1 text-xs font-semibold text-red-700">
                           Suspended
@@ -115,11 +146,6 @@ export function AdminMembers() {
                       {member.irsHold && (
                         <span className="rounded-full bg-gold-50 px-3 py-1 text-xs font-semibold text-gold-700">
                           IRS hold
-                        </span>
-                      )}
-                      {!member.suspended && !member.irsHold && (
-                        <span className="rounded-full bg-brand-50 px-3 py-1 text-xs font-semibold text-brand-700">
-                          Active
                         </span>
                       )}
                     </div>
@@ -133,6 +159,16 @@ export function AdminMembers() {
                         <Pencil className="size-4" aria-hidden="true" />
                         Edit
                       </AdminButton>
+                      {member.status !== 'approved' && (
+                        <AdminButton variant="ghost" onClick={() => void setStatus(member, 'approved')}>
+                          Approve
+                        </AdminButton>
+                      )}
+                      {member.status !== 'rejected' && (
+                        <AdminButton variant="ghost" onClick={() => void setStatus(member, 'rejected')}>
+                          Reject
+                        </AdminButton>
+                      )}
                       <AdminButton variant="ghost" onClick={() => void toggleSuspend(member)}>
                         {member.suspended ? 'Unsuspend' : 'Suspend'}
                       </AdminButton>
@@ -149,7 +185,7 @@ export function AdminMembers() {
               ))}
               {members.length === 0 && (
                 <tr>
-                  <td colSpan={5} className="px-6 py-8 text-center text-brand-500">
+                  <td colSpan={6} className="px-6 py-8 text-center text-brand-500">
                     No members yet.
                   </td>
                 </tr>

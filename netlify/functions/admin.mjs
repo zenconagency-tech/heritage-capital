@@ -191,8 +191,11 @@ function memberRow(row) {
     id: row.id,
     email: row.email,
     name: row.name ?? '',
+    status: row.status ?? 'pending',
     suspended: Boolean(row.suspended),
     irsHold: Boolean(row.irs_hold),
+    accountNumber: row.account_number ?? null,
+    routingNumber: row.routing_number ?? null,
     signedInAt: row.signed_in_at,
     createdAt: row.created_at,
   }
@@ -262,7 +265,14 @@ async function trackMember(body) {
   if (existing) {
     await supabase.from('members').update({ signed_in_at: new Date().toISOString() }).eq('id', existing.id)
   } else {
-    await supabase.from('members').insert({ email, name: '', signed_in_at: new Date().toISOString() })
+    await supabase.from('members').insert({
+      email,
+      name: '',
+      status: 'pending',
+      account_number: generateAccountNumber(),
+      routing_number: generateRoutingNumber(),
+      signed_in_at: new Date().toISOString(),
+    })
   }
   return { response: json(200, { ok: true }) }
 }
@@ -284,14 +294,24 @@ async function handleMemberInvestments(email) {
 async function handleMemberStatus(email) {
   const notConfigured = requireBackend()
   if (notConfigured) return { error: notConfigured }
-  if (!email) return { response: json(200, { irsHold: false, suspended: false }) }
+  if (!email) {
+    return { response: json(200, { irsHold: false, suspended: false, status: 'pending', accountNumber: null, routingNumber: null }) }
+  }
   const { data, error } = await supabase
     .from('members')
-    .select('irs_hold, suspended')
+    .select('irs_hold, suspended, status, account_number, routing_number')
     .eq('email', email)
     .maybeSingle()
   if (error) return { error: json(500, { error: error.message }) }
-  return { response: json(200, { irsHold: Boolean(data?.irs_hold), suspended: Boolean(data?.suspended) }) }
+  return {
+    response: json(200, {
+      irsHold: Boolean(data?.irs_hold),
+      suspended: Boolean(data?.suspended),
+      status: data?.status ?? 'pending',
+      accountNumber: data?.account_number ?? null,
+      routingNumber: data?.routing_number ?? null,
+    }),
+  }
 }
 
 // --- Admin auth -------------------------------------------------------------
@@ -413,11 +433,32 @@ function rateTablePayload(body) {
 }
 
 function memberPayload(body) {
-  return {
+  const payload = {
     email: String(body?.email ?? '').trim().toLowerCase(),
     name: String(body?.name ?? '').trim(),
     suspended: Boolean(body?.suspended),
     irs_hold: Boolean(body?.irsHold),
+  }
+  const status = ['pending', 'approved', 'rejected'].includes(body?.status) ? body.status : undefined
+  if (status) payload.status = status
+  return payload
+}
+
+function generateAccountNumber() {
+  return String(Math.floor(100000000000 + Math.random() * 900000000000))
+}
+
+function generateRoutingNumber() {
+  return '0210000' + String(Math.floor(10 + Math.random() * 90))
+}
+
+function memberCreatePayload(body) {
+  const status = ['pending', 'approved', 'rejected'].includes(body?.status) ? body.status : 'pending'
+  return {
+    ...memberPayload(body),
+    status,
+    account_number: generateAccountNumber(),
+    routing_number: generateRoutingNumber(),
   }
 }
 
@@ -558,7 +599,7 @@ export default async function handler(request) {
       return result.error ?? result.response
     }
     if (method === 'POST' && !id) {
-      const result = await create('members', { ...memberPayload(body), signed_in_at: new Date().toISOString() })
+      const result = await create('members', { ...memberCreatePayload(body), signed_in_at: new Date().toISOString() })
       return result.error ?? result.response
     }
     if (method === 'PUT' && id) {

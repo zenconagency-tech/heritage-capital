@@ -25,7 +25,13 @@ export function Dashboard() {
   const { session, signOut } = useAuth()
   const { format } = useCurrency()
   const [investments, setInvestments] = useState<MemberInvestment[]>([])
-  const [status, setStatus] = useState<MemberStatus>({ irsHold: false, suspended: false })
+  const [status, setStatus] = useState<MemberStatus>({
+    irsHold: false,
+    suspended: false,
+    status: 'pending',
+    accountNumber: null,
+    routingNumber: null,
+  })
   const [loading, setLoading] = useState(true)
 
   const email = session?.email ?? ''
@@ -85,17 +91,45 @@ export function Dashboard() {
         </button>
       </PageHero>
 
-      {status.irsHold && (
+      {(status.status === 'pending' || status.status === 'rejected' || status.irsHold) && (
         <div className="container-page pt-8">
-          <div
-            role="alert"
-            className="flex items-start gap-3 rounded-2xl border border-gold-200 bg-gold-50 px-5 py-4 text-sm text-brand-800"
-          >
-            <TriangleAlert className="mt-0.5 size-4 shrink-0 text-gold-600" aria-hidden="true" />
-            <span>
-              <strong>Account under IRS review.</strong> Your account is currently under a regulatory
-              review hold. Please contact support for more information.
-            </span>
+          <div className="grid gap-4">
+            {status.status === 'pending' && (
+              <div
+                role="alert"
+                className="flex items-start gap-3 rounded-2xl border border-gold-200 bg-gold-50 px-5 py-4 text-sm text-brand-800"
+              >
+                <TriangleAlert className="mt-0.5 size-4 shrink-0 text-gold-600" aria-hidden="true" />
+                <span>
+                  <strong>Application pending.</strong> Your account application is under review. You'll
+                  be able to use your accounts once it's approved.
+                </span>
+              </div>
+            )}
+            {status.status === 'rejected' && (
+              <div
+                role="alert"
+                className="flex items-start gap-3 rounded-2xl border border-red-200 bg-red-50 px-5 py-4 text-sm text-red-800"
+              >
+                <TriangleAlert className="mt-0.5 size-4 shrink-0 text-red-600" aria-hidden="true" />
+                <span>
+                  <strong>Application rejected.</strong> Your account application was not approved. Please
+                  contact support for more information.
+                </span>
+              </div>
+            )}
+            {status.irsHold && (
+              <div
+                role="alert"
+                className="flex items-start gap-3 rounded-2xl border border-gold-200 bg-gold-50 px-5 py-4 text-sm text-brand-800"
+              >
+                <TriangleAlert className="mt-0.5 size-4 shrink-0 text-gold-600" aria-hidden="true" />
+                <span>
+                  <strong>Account under IRS review.</strong> Your account is currently under a regulatory
+                  review hold. Please contact support for more information.
+                </span>
+              </div>
+            )}
           </div>
         </div>
       )}
@@ -113,6 +147,25 @@ export function Dashboard() {
               <p className="mt-1 font-display text-3xl font-semibold text-brand-950">{format(value)}</p>
             </div>
           ))}
+        </div>
+
+        <div className="mt-5 grid gap-5 sm:grid-cols-2">
+          <div className="surface-card p-6">
+            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-brand-500">
+              Account number
+            </p>
+            <p className="mt-2 font-mono text-lg font-semibold text-brand-950">
+              {status.accountNumber ?? '—'}
+            </p>
+          </div>
+          <div className="surface-card p-6">
+            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-brand-500">
+              Routing number
+            </p>
+            <p className="mt-2 font-mono text-lg font-semibold text-brand-950">
+              {status.routingNumber ?? '—'}
+            </p>
+          </div>
         </div>
       </section>
 
