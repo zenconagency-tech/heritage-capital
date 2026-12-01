@@ -62,3 +62,29 @@ export async function fetchContent(): Promise<ContentPayload | null> {
     return null
   }
 }
+
+export type MemberInvestment = {
+  id: string
+  symbol: string
+  name: string
+  units: number
+  costBasisUsd: number
+}
+
+// Fetch the holdings for a signed-in member. Returns an empty list when the
+// backend is unavailable or the member has no investments yet.
+export async function fetchMemberInvestments(email: string): Promise<MemberInvestment[]> {
+  if (!email) return []
+  try {
+    const response = await fetch(`/api/members/investments?email=${encodeURIComponent(email)}`, {
+      headers: { Accept: 'application/json' },
+    })
+    if (!response.ok) return []
+    const contentType = response.headers.get('content-type') ?? ''
+    if (!contentType.includes('application/json')) return []
+    const data = (await response.json()) as { investments?: MemberInvestment[] }
+    return Array.isArray(data.investments) ? data.investments : []
+  } catch {
+    return []
+  }
+}

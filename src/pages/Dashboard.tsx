@@ -1,10 +1,13 @@
+import { useEffect, useState } from 'react'
 import { LogOut, TrendingUp, Wallet } from 'lucide-react'
 import { Button } from '../components/Button'
 import { PageHero } from '../components/PageHero'
 import { SectionHeading } from '../components/SectionHeading'
 import { useAuth } from '../context/authStore'
 import { useCurrency } from '../context/currencyStore'
-import { fallbackQuotes, portfolioHoldings } from '../data/investments'
+import { fallbackQuotes } from '../data/investments'
+import { fetchMemberInvestments } from '../services/contentApi'
+import type { MemberInvestment } from '../services/contentApi'
 
 const cashAccounts = [
   { name: 'Heritage Everyday Checking', type: 'Checking', balanceUsd: 8420.55 },
@@ -16,13 +19,31 @@ function priceFor(symbol: string) {
   return fallbackQuotes.find((quote) => quote.symbol === symbol)?.priceUsd ?? 0
 }
 
+type HoldingView = MemberInvestment & { price: number; value: number; gain: number }
+
 export function Dashboard() {
   const { session, signOut } = useAuth()
   const { format } = useCurrency()
+  const [investments, setInvestments] = useState<MemberInvestment[]>([])
+  const [loading, setLoading] = useState(true)
+
+  const email = session?.email ?? ''
+
+  useEffect(() => {
+    let active = true
+    fetchMemberInvestments(email).then((items) => {
+      if (!active) return
+      setInvestments(items)
+      setLoading(false)
+    })
+    return () => {
+      active = false
+    }
+  }, [email])
 
   const handle = session?.email?.split('@')[0] ?? 'member'
 
-  const holdings = portfolioHoldings.map((holding) => {
+  const holdings: HoldingView[] = investments.map((holding) => {
     const price = priceFor(holding.symbol)
     const value = price * holding.units
     return { ...holding, price, value, gain: value - holding.costBasisUsd }
@@ -101,40 +122,53 @@ export function Dashboard() {
           description="Values update with the latest market data converted to your selected currency."
         />
         <div className="surface-card mt-8 overflow-hidden">
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[640px] text-left text-sm">
-              <thead className="bg-brand-50 text-xs font-semibold uppercase tracking-[0.14em] text-brand-600">
-                <tr>
-                  <th scope="col" className="px-6 py-4">Asset</th>
-                  <th scope="col" className="px-6 py-4">Units</th>
-                  <th scope="col" className="px-6 py-4">Price</th>
-                  <th scope="col" className="px-6 py-4">Value</th>
-                  <th scope="col" className="px-6 py-4">Gain / loss</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-brand-100">
-                {holdings.map((holding) => (
-                  <tr key={holding.symbol} className="transition-colors hover:bg-sand-50">
-                    <th scope="row" className="px-6 py-4">
-                      <span className="block font-semibold text-brand-950">{holding.name}</span>
-                      <span className="block text-xs text-brand-500">{holding.symbol}</span>
-                    </th>
-                    <td className="px-6 py-4 text-brand-700">{holding.units}</td>
-                    <td className="px-6 py-4 text-brand-700">{format(holding.price)}</td>
-                    <td className="px-6 py-4 font-semibold text-brand-950">{format(holding.value)}</td>
-                    <td
-                      className={`px-6 py-4 font-semibold ${
-                        holding.gain >= 0 ? 'text-brand-600' : 'text-red-600'
-                      }`}
-                    >
-                      {holding.gain >= 0 ? '+' : '−'}
-                      {format(Math.abs(holding.gain))}
-                    </td>
+          {loading ? (
+            <p className="px-6 py-10 text-center text-sm font-semibold text-brand-600">
+              Loading holdings…
+            </p>
+          ) : holdings.length === 0 ? (
+            <div className="px-6 py-10 text-center">
+              <p className="text-sm font-semibold text-brand-600">No investments yet.</p>
+              <p className="mt-1 text-xs text-brand-500">
+                They'll appear here once they're added to your account.
+              </p>
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[640px] text-left text-sm">
+                <thead className="bg-brand-50 text-xs font-semibold uppercase tracking-[0.14em] text-brand-600">
+                  <tr>
+                    <th scope="col" className="px-6 py-4">Asset</th>
+                    <th scope="col" className="px-6 py-4">Units</th>
+                    <th scope="col" className="px-6 py-4">Price</th>
+                    <th scope="col" className="px-6 py-4">Value</th>
+                    <th scope="col" className="px-6 py-4">Gain / loss</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody className="divide-y divide-brand-100">
+                  {holdings.map((holding) => (
+                    <tr key={holding.id} className="transition-colors hover:bg-sand-50">
+                      <th scope="row" className="px-6 py-4">
+                        <span className="block font-semibold text-brand-950">{holding.name}</span>
+                        <span className="block text-xs text-brand-500">{holding.symbol}</span>
+                      </th>
+                      <td className="px-6 py-4 text-brand-700">{holding.units}</td>
+                      <td className="px-6 py-4 text-brand-700">{format(holding.price)}</td>
+                      <td className="px-6 py-4 font-semibold text-brand-950">{format(holding.value)}</td>
+                      <td
+                        className={`px-6 py-4 font-semibold ${
+                          holding.gain >= 0 ? 'text-brand-600' : 'text-red-600'
+                        }`}
+                      >
+                        {holding.gain >= 0 ? '+' : '−'}
+                        {format(Math.abs(holding.gain))}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
         </div>
       </section>
     </>

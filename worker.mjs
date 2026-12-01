@@ -339,6 +339,19 @@ async function trackMember(supabase, body) {
   return json(200, { ok: true })
 }
 
+// --- Member investments (public read for the dashboard) ----------------------
+async function handleMemberInvestments(supabase, email) {
+  const notConfigured = requireBackend(supabase)
+  if (notConfigured) return notConfigured
+  const { data, error } = await supabase
+    .from('investments')
+    .select('*')
+    .eq('member_email', email)
+    .order('created_at')
+  if (error) return json(500, { error: error.message })
+  return json(200, { investments: (data ?? []).map(investmentRow) })
+}
+
 // --- Admin auth -------------------------------------------------------------
 async function adminLogin(request, env, body) {
   const email = String(body?.email ?? '').trim().toLowerCase()
@@ -449,6 +462,10 @@ async function handleApi(request, env, url) {
   // Public routes
   if (url.pathname === '/api/content' && method === 'GET') return handleContentGet(supabase)
   if (url.pathname === '/api/members/track' && method === 'POST') return trackMember(supabase, body)
+  if (url.pathname === '/api/members/investments' && method === 'GET') {
+    const email = String(url.searchParams.get('email') ?? '').trim().toLowerCase()
+    return handleMemberInvestments(supabase, email)
+  }
 
   // Auth routes
   if (url.pathname === '/api/admin/login' && method === 'POST') return adminLogin(request, env, body)
