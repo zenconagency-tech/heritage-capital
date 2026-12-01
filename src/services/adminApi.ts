@@ -27,6 +27,16 @@ export type MemberRecord = {
   createdAt: string
 }
 
+export type InvestmentRecord = {
+  id: string
+  memberEmail: string
+  symbol: string
+  name: string
+  units: number
+  costBasisUsd: number
+  createdAt: string
+}
+
 type ApiError = { status: number; message: string }
 
 async function request<T>(
@@ -174,4 +184,27 @@ export async function updateMember(id: string, payload: Partial<Omit<MemberRecor
 
 export async function deleteMember(id: string) {
   return request<{ success: boolean }>(`/api/admin/members/${id}`, { method: 'DELETE' })
+}
+
+// --- Investments ------------------------------------------------------------
+export async function listInvestments() {
+  return request<InvestmentRecord[]>('/api/admin/investments')
+}
+
+export async function createInvestment(payload: Omit<InvestmentRecord, 'id' | 'createdAt'>) {
+  return request<InvestmentRecord>('/api/admin/investments', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  })
+}
+
+export async function updateInvestment(id: string, payload: Partial<Omit<InvestmentRecord, 'id' | 'createdAt'>>) {
+  return request<InvestmentRecord>(`/api/admin/investments/${id}`, {
+    method: 'PUT',
+    body: JSON.stringify(payload),
+  })
+}
+
+export async function deleteInvestment(id: string) {
+  return request<{ success: boolean }>(`/api/admin/investments/${id}`, { method: 'DELETE' })
 }

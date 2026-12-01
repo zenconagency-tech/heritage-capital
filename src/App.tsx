@@ -8,6 +8,7 @@ import { Layout } from './components/Layout'
 import { ProtectedRoute } from './components/ProtectedRoute'
 import { AdminContact } from './pages/admin/AdminContact'
 import { AdminDashboard } from './pages/admin/AdminDashboard'
+import { AdminInvestments } from './pages/admin/AdminInvestments'
 import { AdminLayout } from './pages/admin/AdminLayout'
 import { AdminLogin } from './pages/admin/AdminLogin'
 import { AdminMembers } from './pages/admin/AdminMembers'
@@ -72,6 +73,7 @@ export default function App() {
                   <Route path="content" element={<AdminContact />} />
                   <Route path="rates" element={<AdminRates />} />
                   <Route path="products" element={<AdminProducts />} />
+                  <Route path="invest" element={<AdminInvestments />} />
                   <Route path="members" element={<AdminMembers />} />
                 </Route>
               </Routes>

@@ -197,6 +197,18 @@ function memberRow(row) {
   }
 }
 
+function investmentRow(row) {
+  return {
+    id: row.id,
+    memberEmail: row.member_email,
+    symbol: row.symbol,
+    name: row.name ?? '',
+    units: Number(row.units ?? 0),
+    costBasisUsd: Number(row.cost_basis_usd ?? 0),
+    createdAt: row.created_at,
+  }
+}
+
 // --- Public content ---------------------------------------------------------
 async function fetchPublicContent() {
   const notConfigured = requireBackend()
@@ -366,6 +378,17 @@ function memberPayload(body) {
   }
 }
 
+function investmentPayload(body) {
+  return {
+    member_email: String(body?.memberEmail ?? '').trim().toLowerCase(),
+    symbol: String(body?.symbol ?? '').trim(),
+    name: String(body?.name ?? '').trim(),
+    units: Number.isFinite(Number(body?.units)) ? Number(body.units) : 0,
+    cost_basis_usd: Number.isFinite(Number(body?.costBasisUsd)) ? Number(body.costBasisUsd) : 0,
+    updated_at: new Date().toISOString(),
+  }
+}
+
 // --- Main handler -----------------------------------------------------------
 export default async function handler(request) {
   if (request.method === 'OPTIONS') {
@@ -479,6 +502,25 @@ export default async function handler(request) {
     }
     if (method === 'DELETE' && id) {
       const result = await remove('members', id)
+      return result.error ?? result.response
+    }
+  }
+
+  if (resource === 'investments') {
+    if (method === 'GET' && !id) {
+      const result = await list('investments', investmentRow, 'created_at')
+      return result.error ?? result.response
+    }
+    if (method === 'POST' && !id) {
+      const result = await create('investments', investmentPayload(body))
+      return result.error ?? result.response
+    }
+    if (method === 'PUT' && id) {
+      const result = await update('investments', id, investmentPayload(body))
+      return result.error ?? result.response
+    }
+    if (method === 'DELETE' && id) {
+      const result = await remove('investments', id)
       return result.error ?? result.response
     }
   }

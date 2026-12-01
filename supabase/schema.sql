@@ -88,6 +88,22 @@ create table if not exists members (
 create index if not exists idx_members_email on members (email);
 
 -- -----------------------------------------------------------------------------
+-- 6. investments — holdings belonging to a member, managed by the admin
+-- -----------------------------------------------------------------------------
+create table if not exists investments (
+  id uuid primary key default gen_random_uuid(),
+  member_email text not null,
+  symbol text not null,
+  name text not null default '',
+  units numeric not null default 0,
+  cost_basis_usd numeric not null default 0,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create index if not exists idx_investments_member_email on investments (member_email);
+
+-- -----------------------------------------------------------------------------
 -- Seed the content tables from the current static defaults so the live site has
 -- a starting point. Idempotent: only inserts when the tables are empty.
 -- -----------------------------------------------------------------------------

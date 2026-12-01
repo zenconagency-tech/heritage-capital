@@ -273,6 +273,16 @@ const memberRow = (row) => ({
   createdAt: row.created_at,
 })
 
+const investmentRow = (row) => ({
+  id: row.id,
+  memberEmail: row.member_email,
+  symbol: row.symbol,
+  name: row.name ?? '',
+  units: Number(row.units ?? 0),
+  costBasisUsd: Number(row.cost_basis_usd ?? 0),
+  createdAt: row.created_at,
+})
+
 // --- Public content ---------------------------------------------------------
 async function handleContentGet(supabase) {
   const notConfigured = requireBackend(supabase)
@@ -416,6 +426,15 @@ const memberPayload = (body) => ({
   suspended: Boolean(body?.suspended),
 })
 
+const investmentPayload = (body) => ({
+  member_email: String(body?.memberEmail ?? '').trim().toLowerCase(),
+  symbol: String(body?.symbol ?? '').trim(),
+  name: String(body?.name ?? '').trim(),
+  units: Number.isFinite(Number(body?.units)) ? Number(body.units) : 0,
+  cost_basis_usd: Number.isFinite(Number(body?.costBasisUsd)) ? Number(body.costBasisUsd) : 0,
+  updated_at: new Date().toISOString(),
+})
+
 // --- API router -------------------------------------------------------------
 async function handleApi(request, env, url) {
   if (url.pathname === '/api/contact') return handleContact(request, env)
@@ -449,13 +468,13 @@ async function handleApi(request, env, url) {
     return handleContentPut(request, supabase, body)
   }
 
-  const match = url.pathname.match(/^\/api\/admin\/(products|rates|rate-rows|members)(?:\/([^/]+))?$/)
+  const match = url.pathname.match(/^\/api\/admin\/(products|rates|rate-rows|members|investments)(?:\/([^/]+))?$/)
   if (match) {
     const [, resource, id] = match
-    const tables = { products: 'products', rates: 'rates', 'rate-rows': 'rate_rows', members: 'members' }
-    const mappers = { products: productRow, rates: rateRow, 'rate-rows': rateTableRow, members: memberRow }
-    const orderBy = { products: 'sort_order', rates: 'sort_order', 'rate-rows': 'sort_order', members: 'created_at' }
-    const payloads = { products: productPayload, rates: ratePayload, 'rate-rows': rateTablePayload, members: memberPayload }
+    const tables = { products: 'products', rates: 'rates', 'rate-rows': 'rate_rows', members: 'members', investments: 'investments' }
+    const mappers = { products: productRow, rates: rateRow, 'rate-rows': rateTableRow, members: memberRow, investments: investmentRow }
+    const orderBy = { products: 'sort_order', rates: 'sort_order', 'rate-rows': 'sort_order', members: 'created_at', investments: 'created_at' }
+    const payloads = { products: productPayload, rates: ratePayload, 'rate-rows': rateTablePayload, members: memberPayload, investments: investmentPayload }
     const table = tables[resource]
     const mapper = mappers[resource]
     const payloadFn = payloads[resource]
