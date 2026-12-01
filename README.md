@@ -10,7 +10,7 @@ Live: https://heritage-capital.zencon-agency.workers.dev
 - 8-language i18n (en, es, fr, de, pt, ar/RTL, zh, hi) with locale-aware formatting.
 - Multi-currency display (9 currencies incl. BTC/NGN) persisted to `localStorage`.
 - Market data + FX tables with a built-in sample feed and an optional live-data adapter.
-- Working contact form (Netlify Function + Resend) with validation, success/error states, and a mailto fallback.
+- Working contact form (Cloudflare Worker + Resend) with validation, success/error states, and a mailto fallback.
 - Sign-in that creates a client-side session and opens a member dashboard (balances/holdings).
 
 ## Getting started
@@ -24,6 +24,7 @@ Other scripts:
 
 ```bash
 npm run build    # type-check + production build to dist/
+npm run deploy   # build + wrangler deploy
 npm run preview  # preview the production build
 npm run test     # run the Vitest suite
 npm run lint     # run oxlint
@@ -43,7 +44,9 @@ Copy `.env.example` to `.env` for local builds. Client vars are prefixed with `V
 | `VITE_FX_RATE_TOKEN` | Bearer token for FX | — |
 | `VITE_ENABLE_ADMIN` | Enable the admin area (`/admin`) and content hydration | `false` |
 
-### Contact function env vars (server-side, set in Netlify)
+### Contact form secrets (server-side)
+
+Set as Cloudflare Worker secrets (`wrangler secret put <NAME>`) or Netlify environment variables.
 
 | Variable | Purpose |
 | --- | --- |
@@ -51,9 +54,11 @@ Copy `.env.example` to `.env` for local builds. Client vars are prefixed with `V
 | `CONTACT_TO_EMAIL` | Inbox that receives messages |
 | `CONTACT_FROM_EMAIL` | Verified sender, e.g. `Heritage Capital <noreply@yourdomain.com>` |
 
-If the function env vars are missing, the form returns a clear error and surfaces a direct `mailto:` fallback instead of failing silently.
+If the secrets are missing, the form returns a clear error and surfaces a direct `mailto:` fallback instead of failing silently.
 
-### Admin/content function env vars (server-side, set in Netlify)
+### Admin/content backend secrets (server-side)
+
+Set as Cloudflare Worker secrets (`wrangler secret put <NAME>`) or Netlify environment variables.
 
 | Variable | Purpose |
 | --- | --- |
@@ -68,25 +73,27 @@ If the function env vars are missing, the form returns a clear error and surface
 The site ships with an admin panel at `/admin` that lets an admin add, edit, and delete site content, rates, products, and member accounts. It follows the same auth model as the Vault Bank backend: a hard-coded admin credential (set via env) plus a signed, HTTP-only session cookie, with every management route behind a `requireAdmin` gate and Supabase used as the persistence layer.
 
 1. Run `supabase/schema.sql` in your Supabase SQL editor to create the tables.
-2. Set the server-side env vars above in the Netlify dashboard.
+2. Set the backend secrets above as Cloudflare Worker secrets (or Netlify env vars).
 3. Set `VITE_ENABLE_ADMIN=true` in your build env.
 4. Redeploy and sign in at `/admin`.
 
 The public site still renders instantly from static defaults and hydrates from the backend only when `VITE_ENABLE_ADMIN=true`, so the build works and looks correct without any backend configured.
 
-## Deploying to Cloudflare Pages
+## Deploying to Cloudflare Workers
 
-This is a static SPA, so Cloudflare Pages serves it directly.
+The site is deployed as a Cloudflare Worker that serves the static build (`dist`) and exposes the `/api/*` routes (contact form, admin/content API) from a single `worker.mjs` entry, configured by `wrangler.jsonc`.
 
-1. In the Cloudflare dashboard, go to **Workers & Pages → Create → Pages → Connect to Git** and pick this repository.
-2. Set **Build command** to `npm ci && npm run build` and **Build output directory** to `dist`.
-3. Deploy. SPA deep links (e.g. `/investments/stocks`) are handled by `public/_redirects` (`/* /index.html 200`).
+1. In the Cloudflare dashboard, go to **Workers & Pages → Create → Workers** and connect this repository.
+2. Set **Build command** to `npm ci && npm run build` and **Deploy command** to `npx wrangler deploy`.
+3. Add the secrets above with `wrangler secret put <NAME>`.
+4. Set the `VITE_*` build variables in the dashboard (or a `.env` file).
+5. Deploy. SPA deep links are handled by `wrangler.jsonc`'s `assets.not_found_handling`.
 
-If you later add a backend, put the contact handler in a `functions/` directory (Cloudflare Pages Functions). Without one, the form shows a direct `mailto:` fallback instead of pretending to send.
+Local equivalents: `npm run dev` (Vite only) and `wrangler dev` (full Worker + assets).
 
 ### Alternative: Netlify
 
-A `netlify.toml` and `netlify/functions/contact.mjs` (Resend) are included for Netlify. Import the repo, leave **Base directory** blank, and the build/publish settings come from `netlify.toml`. Add the function env vars above under **Site settings → Environment variables**. To test the function locally, run `netlify dev` via the Netlify CLI.
+A `netlify.toml` and `netlify/functions/*.mjs` (Resend contact + admin API) are also included. Import the repo, leave **Base directory** blank, and the build/publish settings come from `netlify.toml`. Add the function env vars above under **Site settings → Environment variables**. To test locally, run `netlify dev` via the Netlify CLI.
 
 ### Using a different backend
 

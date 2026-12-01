@@ -1,0 +1,506 @@
+// Heritage Capital — Cloudflare Worker
+//
+// Single entry point for the deployed site:
+//   * serves the built static assets (with SPA fallback + security headers)
+//   * handles the contact form (Resend) and the admin/content API (Supabase)
+//
+// Auth/authorization mirrors the Vault Bank backend: env-configured admin
+// credentials + a signed, HTTP-only session cookie, with a requireAdmin gate on
+// every management route.
+
+import { createClient } from '@supabase/supabase-js'
+
+const COOKIE_NAME = 'hc_admin_session'
+const SESSION_MAX_AGE = 60 * 60 * 8 // 8 hours
+
+const SECURITY_HEADERS = {
+  'X-Content-Type-Options': 'nosniff',
+  'X-Frame-Options': 'DENY',
+  'Referrer-Policy': 'strict-origin-when-cross-origin',
+  'Permissions-Policy': 'geolocation=(), microphone=(), camera=()',
+  'Content-Security-Policy':
+    "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; font-src 'self' data:; connect-src 'self' https:; base-uri 'self'; form-action 'self' 'mailto:'; frame-ancestors 'none'; object-src 'none'",
+}
+
+const JSON_HEADERS = {
+  'Content-Type': 'application/json',
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Methods': 'GET,POST,PUT,DELETE,OPTIONS',
+  'Access-Control-Allow-Headers': 'Content-Type',
+  'Access-Control-Allow-Credentials': 'true',
+}
+
+const json = (status, body, extraHeaders = {}) =>
+  new Response(JSON.stringify(body), {
+    status,
+    headers: { ...JSON_HEADERS, ...SECURITY_HEADERS, ...extraHeaders },
+  })
+
+// --- Base64url + HMAC session helpers (Web Crypto) --------------------------
+function base64UrlEncode(bytes) {
+  let binary = ''
+  for (const byte of bytes) binary += String.fromCharCode(byte)
+  return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
+}
+
+function base64UrlDecode(value) {
+  const base64 = String(value).replace(/-/g, '+').replace(/_/g, '/')
+  const padded = base64 + '='.repeat((4 - (base64.length % 4)) % 4)
+  const binary = atob(padded)
+  const bytes = new Uint8Array(binary.length)
+  for (let i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i)
+  return new TextDecoder().decode(bytes)
+}
+
+async function hmacSign(value, secret) {
+  const key = await crypto.subtle.importKey(
+    'raw',
+    new TextEncoder().encode(secret),
+    { name: 'HMAC', hash: 'SHA-256' },
+    false,
+    ['sign'],
+  )
+  const signature = await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(value))
+  return base64UrlEncode(new Uint8Array(signature))
+}
+
+function safeEqual(a, b) {
+  if (a.length !== b.length) return false
+  let diff = 0
+  for (let i = 0; i < a.length; i += 1) diff |= a.charCodeAt(i) ^ b.charCodeAt(i)
+  return diff === 0
+}
+
+async function encodeToken(payload, secret) {
+  const body = base64UrlEncode(new TextEncoder().encode(JSON.stringify(payload)))
+  return `${body}.${await hmacSign(body, secret)}`
+}
+
+async function decodeToken(token, secret) {
+  if (!token || !secret) return null
+  const parts = String(token).split('.')
+  if (parts.length !== 2) return null
+  const [body, signature] = parts
+  if (!(await safeEqual(await hmacSign(body, secret), signature))) return null
+  try {
+    const payload = JSON.parse(base64UrlDecode(body))
+    if (!payload || typeof payload.email !== 'string') return null
+    if (typeof payload.exp !== 'number' || payload.exp < Date.now()) return null
+    return payload
+  } catch {
+    return null
+  }
+}
+
+function parseCookies(request) {
+  const header = request.headers.get('cookie') ?? ''
+  const cookies = {}
+  for (const part of header.split(';')) {
+    const index = part.indexOf('=')
+    if (index === -1) continue
+    cookies[part.slice(0, index).trim()] = decodeURIComponent(part.slice(index + 1).trim())
+  }
+  return cookies
+}
+
+async function getSession(request, secret) {
+  const cookies = parseCookies(request)
+  const payload = await decodeToken(cookies[COOKIE_NAME], secret)
+  if (!payload) return null
+  return { email: payload.email, isAdmin: true }
+}
+
+async function requireAdmin(request, env) {
+  const session = await getSession(request, env.SESSION_SECRET)
+  if (!session) return { ok: false, response: json(401, { error: 'Unauthorized' }) }
+  return { ok: true, session }
+}
+
+function isHttps(request) {
+  const proto = request.headers.get('x-forwarded-proto') ?? ''
+  return proto === 'https' || new URL(request.url).protocol === 'https:'
+}
+
+function sessionCookie(token, request) {
+  const secure = isHttps(request) ? '; Secure' : ''
+  return `${COOKIE_NAME}=${token}; HttpOnly; Path=/; SameSite=Lax; Max-Age=${SESSION_MAX_AGE}${secure}`
+}
+
+function clearCookie() {
+  return `${COOKIE_NAME}=; HttpOnly; Path=/; SameSite=Lax; Max-Age=0`
+}
+
+// --- Supabase ---------------------------------------------------------------
+function getSupabase(env) {
+  if (!env.SUPABASE_URL || !env.SUPABASE_SERVICE_KEY) return null
+  return createClient(env.SUPABASE_URL, env.SUPABASE_SERVICE_KEY, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  })
+}
+
+function requireBackend(supabase) {
+  if (supabase) return null
+  return json(503, { error: 'Backend not configured. Set SUPABASE_URL and SUPABASE_SERVICE_KEY.' })
+}
+
+async function readJson(request) {
+  try {
+    return await request.json()
+  } catch {
+    return null
+  }
+}
+
+// --- Contact form (Resend) --------------------------------------------------
+const escapeHtml = (value) =>
+  String(value)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;')
+
+const isEmail = (value) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)
+const trim = (value, max) => String(value ?? '').trim().slice(0, max)
+
+async function handleContact(request, env) {
+  if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: JSON_HEADERS })
+  if (request.method !== 'POST') return json(405, { error: 'Method not allowed.' })
+
+  const payload = await readJson(request)
+  if (payload && typeof payload.company === 'string' && payload.company.trim() !== '') {
+    return json(200, { ok: true })
+  }
+
+  const name = trim(payload?.name, 120)
+  const email = trim(payload?.email, 160)
+  const topic = trim(payload?.topic, 60)
+  const message = trim(payload?.message, 5000)
+
+  if (name.length < 2) return json(400, { error: 'Please enter your name.' })
+  if (!isEmail(email)) return json(400, { error: 'Please enter a valid email address.' })
+  if (message.length < 10) return json(400, { error: 'Please include a short message (10+ characters).' })
+
+  const apiKey = env.RESEND_API_KEY
+  const to = env.CONTACT_TO_EMAIL
+  const from = env.CONTACT_FROM_EMAIL
+  if (!apiKey || !to || !from) {
+    return json(503, { error: 'The contact form is not configured yet. Please email us directly.' })
+  }
+
+  const subject = `New Heritage Capital enquiry${topic ? `: ${topic}` : ''}`
+  const html = `
+    <h2>New contact form submission</h2>
+    <p><strong>Name:</strong> ${escapeHtml(name)}</p>
+    <p><strong>Email:</strong> ${escapeHtml(email)}</p>
+    <p><strong>Topic:</strong> ${escapeHtml(topic || 'General')}</p>
+    <p><strong>Message:</strong></p>
+    <p>${escapeHtml(message).replace(/\n/g, '<br />')}</p>
+  `
+
+  try {
+    const response = await fetch('https://api.resend.com/emails', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        from,
+        to,
+        reply_to: email,
+        subject,
+        html,
+        text: `Name: ${name}\nEmail: ${email}\nTopic: ${topic || 'General'}\n\n${message}`,
+      }),
+    })
+    if (!response.ok) {
+      console.error('[contact] Resend error', response.status)
+      return json(502, { error: 'We could not send your message right now. Please try again shortly.' })
+    }
+    return json(200, { ok: true })
+  } catch (error) {
+    console.error('[contact] request failed', error)
+    return json(502, { error: 'We could not send your message right now. Please try again shortly.' })
+  }
+}
+
+// --- Response mappers -------------------------------------------------------
+const contentRow = (row) => ({
+  phone: row.phone,
+  phoneHref: row.phone_href,
+  email: row.email,
+  address: row.address,
+  hours: row.hours,
+  routing: row.routing,
+})
+
+const productRow = (row) => ({
+  id: row.id,
+  kind: row.kind,
+  title: row.title,
+  description: row.description,
+  icon: row.icon,
+  details: Array.isArray(row.details) ? row.details : [],
+  to: row.to_path,
+  cta: row.cta ?? '',
+  sortOrder: row.sort_order,
+})
+
+const rateRow = (row) => ({
+  id: row.id,
+  rate: row.rate,
+  label: row.label,
+  product: row.product,
+  type: row.type,
+  note: row.note ?? '',
+  featured: Boolean(row.featured),
+  sortOrder: row.sort_order,
+})
+
+const rateTableRow = (row) => ({
+  id: row.id,
+  product: row.product,
+  rate: row.rate,
+  term: row.term,
+  type: row.type,
+  sortOrder: row.sort_order,
+})
+
+const memberRow = (row) => ({
+  id: row.id,
+  email: row.email,
+  name: row.name ?? '',
+  suspended: Boolean(row.suspended),
+  signedInAt: row.signed_in_at,
+  createdAt: row.created_at,
+})
+
+// --- Public content ---------------------------------------------------------
+async function handleContentGet(supabase) {
+  const notConfigured = requireBackend(supabase)
+  if (notConfigured) return notConfigured
+
+  const [content, products, rates, rateRows] = await Promise.all([
+    supabase.from('site_content').select('*').eq('id', 1).maybeSingle(),
+    supabase.from('products').select('*').order('kind').order('sort_order'),
+    supabase.from('rates').select('*').order('sort_order'),
+    supabase.from('rate_rows').select('*').order('sort_order'),
+  ])
+
+  if (content.error) return json(500, { error: 'Failed to load site content.' })
+
+  return json(200, {
+    content: content.data ? contentRow(content.data) : null,
+    products: (products.data ?? []).map(productRow),
+    rates: (rates.data ?? []).map(rateRow),
+    rateRows: (rateRows.data ?? []).map(rateTableRow),
+  })
+}
+
+async function handleContentPut(request, supabase, body) {
+  const notConfigured = requireBackend(supabase)
+  if (notConfigured) return notConfigured
+
+  const payload = {
+    phone: String(body?.phone ?? '').trim(),
+    phone_href: String(body?.phoneHref ?? '').trim(),
+    email: String(body?.email ?? '').trim(),
+    address: String(body?.address ?? '').trim(),
+    hours: String(body?.hours ?? '').trim(),
+    routing: String(body?.routing ?? '').trim(),
+    updated_at: new Date().toISOString(),
+  }
+  const { data, error } = await supabase.from('site_content').update(payload).eq('id', 1).select()
+  if (error) return json(400, { error: error.message })
+  return json(200, data?.[0] ? contentRow(data[0]) : null)
+}
+
+async function trackMember(supabase, body) {
+  const notConfigured = requireBackend(supabase)
+  if (notConfigured) return notConfigured
+
+  const email = String(body?.email ?? '').trim().toLowerCase()
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return json(400, { error: 'Invalid email.' })
+
+  const { data: existing } = await supabase.from('members').select('id').eq('email', email).maybeSingle()
+  if (existing) {
+    await supabase.from('members').update({ signed_in_at: new Date().toISOString() }).eq('id', existing.id)
+  } else {
+    await supabase.from('members').insert({ email, name: '', signed_in_at: new Date().toISOString() })
+  }
+  return json(200, { ok: true })
+}
+
+// --- Admin auth -------------------------------------------------------------
+async function adminLogin(request, env, body) {
+  const email = String(body?.email ?? '').trim().toLowerCase()
+  const password = String(body?.password ?? '')
+
+  if (!env.ADMIN_EMAIL || !env.ADMIN_PASSWORD) {
+    return json(503, { error: 'Admin credentials are not configured.' })
+  }
+  if (email !== env.ADMIN_EMAIL.toLowerCase() || password !== env.ADMIN_PASSWORD) {
+    return json(401, { error: 'Invalid admin credentials.' })
+  }
+
+  const token = await encodeToken({ email, exp: Date.now() + SESSION_MAX_AGE * 1000 }, env.SESSION_SECRET)
+  return json(200, { email }, { 'Set-Cookie': sessionCookie(token, request) })
+}
+
+// --- Admin CRUD -------------------------------------------------------------
+const list = async (supabase, table, mapper, orderBy) => {
+  const notConfigured = requireBackend(supabase)
+  if (notConfigured) return notConfigured
+  const { data, error } = await supabase.from(table).select('*').order(orderBy)
+  if (error) return json(500, { error: error.message })
+  return json(200, (data ?? []).map(mapper))
+}
+
+const create = async (supabase, table, payload) => {
+  const notConfigured = requireBackend(supabase)
+  if (notConfigured) return notConfigured
+  const { data, error } = await supabase.from(table).insert(payload).select()
+  if (error) return json(400, { error: error.message })
+  return json(200, (data ?? [])[0])
+}
+
+const update = async (supabase, table, id, payload) => {
+  const notConfigured = requireBackend(supabase)
+  if (notConfigured) return notConfigured
+  const { data, error } = await supabase.from(table).update(payload).eq('id', id).select()
+  if (error) return json(400, { error: error.message })
+  return json(200, (data ?? [])[0])
+}
+
+const remove = async (supabase, table, id) => {
+  const notConfigured = requireBackend(supabase)
+  if (notConfigured) return notConfigured
+  const { error } = await supabase.from(table).delete().eq('id', id)
+  if (error) return json(500, { error: error.message })
+  return json(200, { success: true })
+}
+
+const productPayload = (body) => ({
+  kind: String(body?.kind ?? 'services').trim(),
+  title: String(body?.title ?? '').trim(),
+  description: String(body?.description ?? '').trim(),
+  icon: String(body?.icon ?? 'CircleDollarSign').trim(),
+  details: Array.isArray(body?.details) ? body.details.map((d) => String(d)) : [],
+  to_path: String(body?.to ?? '/contact').trim(),
+  cta: String(body?.cta ?? '').trim(),
+  sort_order: Number.isFinite(Number(body?.sortOrder)) ? Number(body.sortOrder) : 0,
+  updated_at: new Date().toISOString(),
+})
+
+const ratePayload = (body) => ({
+  rate: String(body?.rate ?? '').trim(),
+  label: String(body?.label ?? '').trim(),
+  product: String(body?.product ?? '').trim(),
+  type: String(body?.type ?? '').trim(),
+  note: String(body?.note ?? '').trim(),
+  featured: Boolean(body?.featured),
+  sort_order: Number.isFinite(Number(body?.sortOrder)) ? Number(body.sortOrder) : 0,
+  updated_at: new Date().toISOString(),
+})
+
+const rateTablePayload = (body) => ({
+  product: String(body?.product ?? '').trim(),
+  rate: String(body?.rate ?? '').trim(),
+  term: String(body?.term ?? '').trim(),
+  type: String(body?.type ?? '').trim(),
+  sort_order: Number.isFinite(Number(body?.sortOrder)) ? Number(body.sortOrder) : 0,
+  updated_at: new Date().toISOString(),
+})
+
+const memberPayload = (body) => ({
+  email: String(body?.email ?? '').trim().toLowerCase(),
+  name: String(body?.name ?? '').trim(),
+  suspended: Boolean(body?.suspended),
+})
+
+// --- API router -------------------------------------------------------------
+async function handleApi(request, env, url) {
+  if (url.pathname === '/api/contact') return handleContact(request, env)
+
+  const method = request.method
+  const body = method === 'POST' || method === 'PUT' || method === 'PATCH' ? await readJson(request) : {}
+
+  if (method === 'OPTIONS') return new Response(null, { status: 204, headers: JSON_HEADERS })
+
+  const supabase = getSupabase(env)
+
+  // Public routes
+  if (url.pathname === '/api/content' && method === 'GET') return handleContentGet(supabase)
+  if (url.pathname === '/api/members/track' && method === 'POST') return trackMember(supabase, body)
+
+  // Auth routes
+  if (url.pathname === '/api/admin/login' && method === 'POST') return adminLogin(request, env, body)
+  if (url.pathname === '/api/admin/logout' && method === 'POST') {
+    return json(200, { ok: true }, { 'Set-Cookie': clearCookie() })
+  }
+  if (url.pathname === '/api/admin/session' && method === 'GET') {
+    const session = await getSession(request, env.SESSION_SECRET)
+    return json(200, session ? { email: session.email, isAdmin: true } : { isAdmin: false })
+  }
+
+  // Everything below requires admin.
+  const auth = await requireAdmin(request, env)
+  if (!auth.ok) return auth.response
+
+  if (url.pathname === '/api/admin/content' && method === 'PUT') {
+    return handleContentPut(request, supabase, body)
+  }
+
+  const match = url.pathname.match(/^\/api\/admin\/(products|rates|rate-rows|members)(?:\/([^/]+))?$/)
+  if (match) {
+    const [, resource, id] = match
+    const tables = { products: 'products', rates: 'rates', 'rate-rows': 'rate_rows', members: 'members' }
+    const mappers = { products: productRow, rates: rateRow, 'rate-rows': rateTableRow, members: memberRow }
+    const orderBy = { products: 'sort_order', rates: 'sort_order', 'rate-rows': 'sort_order', members: 'created_at' }
+    const payloads = { products: productPayload, rates: ratePayload, 'rate-rows': rateTablePayload, members: memberPayload }
+    const table = tables[resource]
+    const mapper = mappers[resource]
+    const payloadFn = payloads[resource]
+
+    if (method === 'GET' && !id) return list(supabase, table, mapper, orderBy[resource])
+    if (method === 'POST' && !id) return create(supabase, table, payloadFn(body))
+    if (method === 'PUT' && id) return update(supabase, table, id, payloadFn(body))
+    if (method === 'DELETE' && id) return remove(supabase, table, id)
+  }
+
+  return json(404, { error: 'Not found.' })
+}
+
+// --- Asset serving with SPA fallback + security headers ---------------------
+async function serveAssets(request, env) {
+  const response = await env.ASSETS.fetch(request)
+  if (response.status === 404) {
+    const url = new URL(request.url)
+    const hasExtension = /\.[a-zA-Z0-9]+$/.test(url.pathname)
+    if (!hasExtension) {
+      const indexRequest = new Request(new URL('/index.html', url), request)
+      return withSecurityHeaders(await env.ASSETS.fetch(indexRequest))
+    }
+  }
+  return withSecurityHeaders(response)
+}
+
+function withSecurityHeaders(response) {
+  const headers = new Headers(response.headers)
+  for (const [key, value] of Object.entries(SECURITY_HEADERS)) {
+    if (!headers.has(key)) headers.set(key, value)
+  }
+  return new Response(response.body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers,
+  })
+}
+
+export default {
+  async fetch(request, env) {
+    const url = new URL(request.url)
+    if (url.pathname.startsWith('/api/')) {
+      return handleApi(request, env, url)
+    }
+    return serveAssets(request, env)
+  },
+}
