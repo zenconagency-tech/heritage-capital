@@ -68,7 +68,7 @@ export type MemberInvestment = {
   symbol: string
   name: string
   units: number
-  costBasisUsd: number
+  valueUsd: number
 }
 
 // Fetch the holdings for a signed-in member. Returns an empty list when the
@@ -95,29 +95,34 @@ export type MemberStatus = {
   status: 'pending' | 'approved' | 'rejected'
   accountNumber: string | null
   routingNumber: string | null
+  balance: number
+}
+
+const emptyMemberStatus: MemberStatus = {
+  irsHold: false,
+  suspended: false,
+  status: 'pending',
+  accountNumber: null,
+  routingNumber: null,
+  balance: 0,
 }
 
 export async function fetchMemberStatus(email: string): Promise<MemberStatus> {
-  if (!email) {
-    return { irsHold: false, suspended: false, status: 'pending', accountNumber: null, routingNumber: null }
-  }
+  if (!email) return emptyMemberStatus
   try {
     const response = await fetch(`/api/members/status?email=${encodeURIComponent(email)}`, {
       headers: { Accept: 'application/json' },
     })
-    if (!response.ok) {
-      return { irsHold: false, suspended: false, status: 'pending', accountNumber: null, routingNumber: null }
-    }
+    if (!response.ok) return emptyMemberStatus
     const contentType = response.headers.get('content-type') ?? ''
-    if (!contentType.includes('application/json')) {
-      return { irsHold: false, suspended: false, status: 'pending', accountNumber: null, routingNumber: null }
-    }
+    if (!contentType.includes('application/json')) return emptyMemberStatus
     const data = (await response.json()) as {
       irsHold?: boolean
       suspended?: boolean
       status?: 'pending' | 'approved' | 'rejected'
       accountNumber?: string | null
       routingNumber?: string | null
+      balance?: number
     }
     return {
       irsHold: Boolean(data.irsHold),
@@ -125,9 +130,10 @@ export async function fetchMemberStatus(email: string): Promise<MemberStatus> {
       status: data.status ?? 'pending',
       accountNumber: data.accountNumber ?? null,
       routingNumber: data.routingNumber ?? null,
+      balance: Number.isFinite(Number(data.balance)) ? Number(data.balance) : 0,
     }
   } catch {
-    return { irsHold: false, suspended: false, status: 'pending', accountNumber: null, routingNumber: null }
+    return emptyMemberStatus
   }
 }
 

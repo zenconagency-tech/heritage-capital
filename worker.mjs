@@ -320,7 +320,7 @@ const investmentRow = (row) => ({
   symbol: row.symbol,
   name: row.name ?? '',
   units: Number(row.units ?? 0),
-  costBasisUsd: Number(row.cost_basis_usd ?? 0),
+  valueUsd: Number(row.cost_basis_usd ?? 0),
   createdAt: row.created_at,
 })
 
@@ -423,22 +423,49 @@ async function handleMemberInvestments(supabase, email) {
 }
 
 // --- Member status (public read for the dashboard) ---------------------------
+// Balance is derived from the member's successful transaction records written
+// by the admin. There is no separately stored balance, so each admin credit or
+// debit is a single atomic insert and the total can never drift out of sync.
+async function handleMemberBalance(supabase, email) {
+  const { data, error } = await supabase
+    .from('transactions')
+    .select('amount, type, status')
+    .eq('member_email', email)
+  if (error) return null
+  return (data ?? []).reduce((sum, tx) => {
+    if (tx.status !== 'successful') return sum
+    const amount = Math.abs(Number(tx.amount ?? 0))
+    return sum + (tx.type === 'credit' ? amount : -amount)
+  }, 0)
+}
+
 async function handleMemberStatus(supabase, email) {
   const notConfigured = requireBackend(supabase)
   if (notConfigured) return notConfigured
-  if (!email) return json(200, { irsHold: false, suspended: false, status: 'pending', accountNumber: null, routingNumber: null })
+  if (!email) {
+    return json(200, {
+      irsHold: false,
+      suspended: false,
+      status: 'pending',
+      accountNumber: null,
+      routingNumber: null,
+      balance: 0,
+    })
+  }
   const { data, error } = await supabase
     .from('members')
     .select('irs_hold, suspended, status, account_number, routing_number')
     .eq('email', email)
     .maybeSingle()
   if (error) return json(500, { error: error.message })
+  const balance = await handleMemberBalance(supabase, email)
   return json(200, {
     irsHold: Boolean(data?.irs_hold),
     suspended: Boolean(data?.suspended),
     status: data?.status ?? 'pending',
     accountNumber: data?.account_number ?? null,
     routingNumber: data?.routing_number ?? null,
+    balance: balance ?? 0,
   })
 }
 
@@ -608,12 +635,11 @@ const memberStatus = (body) =>
   ['pending', 'approved', 'rejected'].includes(body?.status) ? body.status : undefined
 
 const memberPayload = (body) => {
-  const payload = {
-    email: String(body?.email ?? '').trim().toLowerCase(),
-    name: String(body?.name ?? '').trim(),
-    suspended: Boolean(body?.suspended),
-    irs_hold: Boolean(body?.irsHold),
-  }
+  const payload = {}
+  if (body?.email !== undefined) payload.email = String(body.email).trim().toLowerCase()
+  if (body?.name !== undefined) payload.name = String(body.name).trim()
+  if (body?.suspended !== undefined) payload.suspended = Boolean(body.suspended)
+  if (body?.irsHold !== undefined) payload.irs_hold = Boolean(body.irsHold)
   const status = memberStatus(body)
   if (status) payload.status = status
   if (ACCOUNT_TYPES.includes(body?.accountType)) payload.account_type = body.accountType
@@ -633,7 +659,7 @@ const investmentPayload = (body) => ({
   symbol: String(body?.symbol ?? '').trim(),
   name: String(body?.name ?? '').trim(),
   units: Number.isFinite(Number(body?.units)) ? Number(body.units) : 0,
-  cost_basis_usd: Number.isFinite(Number(body?.costBasisUsd)) ? Number(body.costBasisUsd) : 0,
+  cost_basis_usd: Number.isFinite(Number(body?.valueUsd)) ? Number(body.valueUsd) : 0,
   updated_at: new Date().toISOString(),
 })
 

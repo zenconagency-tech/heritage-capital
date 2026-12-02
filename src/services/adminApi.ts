@@ -28,7 +28,7 @@ export type InvestmentRecord = {
   symbol: string
   name: string
   units: number
-  costBasisUsd: number
+  valueUsd: number
   createdAt: string
 }
 

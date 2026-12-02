@@ -245,7 +245,7 @@ function investmentRow(row) {
     symbol: row.symbol,
     name: row.name ?? '',
     units: Number(row.units ?? 0),
-    costBasisUsd: Number(row.cost_basis_usd ?? 0),
+    valueUsd: Number(row.cost_basis_usd ?? 0),
     createdAt: row.created_at,
   }
 }
@@ -592,7 +592,7 @@ function investmentPayload(body) {
     symbol: String(body?.symbol ?? '').trim(),
     name: String(body?.name ?? '').trim(),
     units: Number.isFinite(Number(body?.units)) ? Number(body.units) : 0,
-    cost_basis_usd: Number.isFinite(Number(body?.costBasisUsd)) ? Number(body.costBasisUsd) : 0,
+    cost_basis_usd: Number.isFinite(Number(body?.valueUsd)) ? Number(body.valueUsd) : 0,
     updated_at: new Date().toISOString(),
   }
 }

@@ -42,6 +42,14 @@ export default function App() {
           <AdminAuthProvider>
             <BrowserRouter>
               <Routes>
+                <Route
+                  path="dashboard"
+                  element={
+                    <ProtectedRoute>
+                      <Dashboard />
+                    </ProtectedRoute>
+                  }
+                />
                 <Route element={<Layout />}>
                   <Route index element={<Home />} />
                   <Route path="personal" element={<Personal />} />
@@ -55,14 +63,6 @@ export default function App() {
                   <Route path="contact" element={<Contact />} />
                   <Route path="login" element={<Login />} />
                   <Route path="register" element={<Register />} />
-                  <Route
-                    path="dashboard"
-                    element={
-                      <ProtectedRoute>
-                        <Dashboard />
-                      </ProtectedRoute>
-                    }
-                  />
                   <Route path="privacy" element={<Privacy />} />
                   <Route path="terms" element={<Terms />} />
                   <Route path="accessibility" element={<Accessibility />} />

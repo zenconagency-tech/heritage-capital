@@ -16,7 +16,7 @@ type InvestmentForm = {
   symbol: string
   name: string
   units: string
-  costBasisUsd: string
+  valueUsd: string
 }
 
 const emptyForm = (memberEmail = ''): InvestmentForm => ({
@@ -25,7 +25,7 @@ const emptyForm = (memberEmail = ''): InvestmentForm => ({
   symbol: '',
   name: '',
   units: '',
-  costBasisUsd: '',
+  valueUsd: '',
 })
 
 function formatUsd(value: number) {
@@ -70,7 +70,7 @@ export function AdminInvestments() {
         symbol: investment.symbol,
         name: investment.name,
         units: String(investment.units),
-        costBasisUsd: String(investment.costBasisUsd),
+        valueUsd: String(investment.valueUsd),
       })
     } else {
       setForm(emptyForm(members[0]?.email ?? ''))
@@ -89,7 +89,7 @@ export function AdminInvestments() {
       symbol: form.symbol.trim(),
       name: form.name.trim(),
       units: Number(form.units) || 0,
-      costBasisUsd: Number(form.costBasisUsd) || 0,
+      valueUsd: Number(form.valueUsd) || 0,
     }
     const result = form.id
       ? await updateInvestment(form.id, payload)
@@ -142,7 +142,7 @@ export function AdminInvestments() {
                 <Th>Symbol</Th>
                 <Th>Name</Th>
                 <Th>Units</Th>
-                <Th>Cost basis</Th>
+                <Th>Value</Th>
                 <Th>Actions</Th>
               </tr>
             </thead>
@@ -153,7 +153,7 @@ export function AdminInvestments() {
                   <td className="px-6 py-4 text-brand-700">{investment.symbol}</td>
                   <td className="px-6 py-4 text-brand-700">{investment.name || '—'}</td>
                   <td className="px-6 py-4 text-brand-700">{investment.units}</td>
-                  <td className="px-6 py-4 text-brand-700">{formatUsd(investment.costBasisUsd)}</td>
+                  <td className="px-6 py-4 text-brand-700">{formatUsd(investment.valueUsd)}</td>
                   <td className="px-6 py-4">
                     <div className="flex gap-2">
                       <AdminButton variant="ghost" onClick={() => openEditor(investment)}>
@@ -226,14 +226,14 @@ export function AdminInvestments() {
                   onChange={(e) => setForm({ ...form, units: e.target.value })}
                 />
               </Field>
-              <Field label="Cost basis (USD)">
+              <Field label="Value (USD)">
                 <input
                   className="input-field"
                   type="number"
                   step="any"
                   min="0"
-                  value={form.costBasisUsd}
-                  onChange={(e) => setForm({ ...form, costBasisUsd: e.target.value })}
+                  value={form.valueUsd}
+                  onChange={(e) => setForm({ ...form, valueUsd: e.target.value })}
                 />
               </Field>
             </div>

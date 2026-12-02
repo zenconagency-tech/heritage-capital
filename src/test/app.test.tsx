@@ -106,7 +106,7 @@ describe('Heritage Capital interactions', () => {
     await user.click(screen.getByRole('button', { name: 'Send message' }))
 
     expect(await screen.findByRole('heading', { name: 'Message sent' })).toBeTruthy()
-    expect(fetchMock).toHaveBeenCalledTimes(1)
+    expect(fetchMock.mock.calls.filter(([, init]) => init?.method === 'POST')).toHaveLength(1)
   })
 
   it('treats an HTML fallback from a static host as a failed send', async () => {
@@ -150,7 +150,7 @@ describe('Heritage Capital interactions', () => {
     await user.type(screen.getByLabelText('Password'), 'password123')
     await user.click(screen.getByRole('button', { name: 'Sign in' }))
 
-    expect(await screen.findByRole('heading', { name: /Welcome back, member\./ })).toBeTruthy()
-    expect(within(screen.getByRole('banner')).getByRole('link', { name: 'Dashboard' })).toBeTruthy()
+    expect(await screen.findByRole('heading', { name: 'Dashboard' })).toBeTruthy()
+    expect(within(screen.getByRole('banner')).getByRole('button', { name: /Notifications/ })).toBeTruthy()
   })
 })

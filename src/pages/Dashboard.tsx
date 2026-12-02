@@ -1,249 +1,400 @@
-import { useEffect, useState } from 'react'
-import { LogOut, TriangleAlert, TrendingUp, Wallet } from 'lucide-react'
-import { Button } from '../components/Button'
-import { PageHero } from '../components/PageHero'
-import { SectionHeading } from '../components/SectionHeading'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { CheckCircle2 } from 'lucide-react'
 import { useAuth } from '../context/authStore'
-import { useCurrency } from '../context/currencyStore'
-import { fallbackQuotes } from '../data/investments'
-import { fetchMemberInvestments, fetchMemberStatus } from '../services/contentApi'
-import type { MemberInvestment, MemberStatus } from '../services/contentApi'
+import { DashboardContext, localeOptions } from '../components/dashboard/context'
+import type {
+  AddMoneyInput,
+  CardRecord,
+  ChatMessage,
+  LoanApplication,
+  LoanInput,
+  ModalKind,
+  NotificationRecord,
+  PayBillInput,
+  ProfileInput,
+  RequestInput,
+  SendInput,
+  Theme,
+  TradeInput,
+  Transaction,
+  TransferInput,
+  ViewKey,
+  ZelleInput,
+} from '../components/dashboard/context'
+import { Sidebar, TopBar } from '../components/dashboard/Shell'
+import { ChatPanel, DashboardModals } from '../components/dashboard/Modals'
+import { DashboardView, ViewFooter } from '../components/dashboard/Views'
 
-const cashAccounts = [
-  { name: 'Heritage Everyday Checking', type: 'Checking', balanceUsd: 8420.55 },
-  { name: 'Heritage High-Yield Savings', type: 'Savings', balanceUsd: 32410.18 },
-  { name: '12-Month Certificate', type: 'Certificate', balanceUsd: 15000 },
-]
+const makeId = () => Math.random().toString(36).slice(2, 10)
 
-function priceFor(symbol: string) {
-  return fallbackQuotes.find((quote) => quote.symbol === symbol)?.priceUsd ?? 0
+const clock = () => new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+
+function isoDaysAgo(days: number) {
+  const date = new Date()
+  date.setDate(date.getDate() - days)
+  return date.toISOString()
 }
 
-type HoldingView = MemberInvestment & { price: number; value: number; gain: number }
+const initialTransactions: Transaction[] = [
+  { id: 't1', name: 'Stripe payout', category: 'Deposit', amount: 18450, type: 'credit', date: isoDaysAgo(0), status: 'completed' },
+  { id: 't2', name: 'AWS', category: 'Software', amount: 1240, type: 'debit', date: isoDaysAgo(1), status: 'completed' },
+  { id: 't3', name: 'Amara Cole', category: 'Zelle', amount: 850, type: 'credit', date: isoDaysAgo(2), status: 'completed' },
+  { id: 't4', name: 'Payroll run', category: 'Payroll', amount: 9600, type: 'debit', date: isoDaysAgo(3), status: 'pending' },
+  { id: 't5', name: 'Northwind Supply', category: 'Vendor', amount: 5120, type: 'debit', date: isoDaysAgo(4), status: 'completed' },
+  { id: 't6', name: 'Treasury interest', category: 'Interest', amount: 328.4, type: 'credit', date: isoDaysAgo(5), status: 'completed' },
+  { id: 't7', name: 'Devon Park', category: 'Zelle', amount: 240, type: 'debit', date: isoDaysAgo(6), status: 'completed' },
+  { id: 't8', name: 'Office lease', category: 'Rent', amount: 7800, type: 'debit', date: isoDaysAgo(8), status: 'completed' },
+  { id: 't9', name: 'Paid social', category: 'Marketing', amount: 2150, type: 'debit', date: isoDaysAgo(10), status: 'completed' },
+  { id: 't10', name: 'Client retainer', category: 'Deposit', amount: 12000, type: 'credit', date: isoDaysAgo(12), status: 'completed' },
+]
+
+const initialCards: CardRecord[] = [
+  {
+    id: 'card-1',
+    label: 'Remedy Business',
+    holder: 'REMEDY TECHNOLOGIES',
+    number: '4024007194828644',
+    expiry: '08/29',
+    frozen: false,
+    network: 'VISA',
+    tint: 'navy',
+  },
+  {
+    id: 'card-2',
+    label: 'Operations',
+    holder: 'REMEDY TECHNOLOGIES',
+    number: '5312449820181122',
+    expiry: '03/28',
+    frozen: false,
+    network: 'Mastercard',
+    tint: 'gold',
+  },
+]
+
+const initialNotifications: NotificationRecord[] = [
+  { id: 'n1', title: 'Deposit received', body: 'A $18,450.00 Stripe payout posted to your account.', time: '2m ago', read: false },
+  { id: 'n2', title: 'Card used', body: 'Your virtual card was used at AWS for $1,240.00.', time: '1h ago', read: false },
+  { id: 'n3', title: 'Zelle payment', body: 'Amara Cole sent you $850.00.', time: 'Yesterday', read: true },
+  { id: 'n4', title: 'Security check', body: 'New sign-in from San Francisco, CA.', time: '2 days ago', read: true },
+]
+
+const initialLoans: LoanApplication[] = [
+  { id: 'l1', amount: 45000, purpose: 'Working capital', term: '24 months', status: 'approved', createdAt: isoDaysAgo(120) },
+]
+
+const initialChat: ChatMessage[] = [
+  { id: 'c1', from: 'agent', text: 'Hi there! Welcome to Heritage Capital. How can I help you today?', time: 'Just now' },
+]
+
+function autoReply(message: string) {
+  const lower = message.toLowerCase()
+  if (lower.includes('zelle')) return 'Zelle transfers usually arrive within minutes. Head to the Zelle tab to send money to a saved contact or add a new one.'
+  if (lower.includes('card')) return 'You can freeze, reveal or create a new card under the Cards tab. Want me to open it for you?'
+  if (lower.includes('loan')) return 'Our lending team reviews applications within one business day. You can apply directly from the Loans tab.'
+  if (lower.includes('transfer') || lower.includes('send') || lower.includes('wire')) {
+    return 'I can help with that. Open the Transfers tab and choose Send Money, Transfer or Zelle — I will guide you through the steps.'
+  }
+  if (lower.includes('balance') || lower.includes('deposit')) {
+    return 'Your available balance is shown at the top of the dashboard and updates in real time as activity posts.'
+  }
+  return 'Thanks for reaching out! A Heritage specialist will follow up shortly. Is there anything else I can help with?'
+}
 
 export function Dashboard() {
-  const { session, signOut } = useAuth()
-  const { format } = useCurrency()
-  const [investments, setInvestments] = useState<MemberInvestment[]>([])
-  const [status, setStatus] = useState<MemberStatus>({
-    irsHold: false,
-    suspended: false,
-    status: 'pending',
-    accountNumber: null,
-    routingNumber: null,
-  })
-  const [loading, setLoading] = useState(true)
+  const { session } = useAuth()
 
-  const email = session?.email ?? ''
+  const [theme, setTheme] = useState<Theme>(() => {
+    const stored = localStorage.getItem('hc-dashboard-theme')
+    if (stored === 'light' || stored === 'dark') return stored
+    return window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
+  })
+  const [locale, setLocaleState] = useState(() => localStorage.getItem('hc-dashboard-locale') ?? 'en-US')
+  const [activeView, setActiveView] = useState<ViewKey>('dashboard')
+  const [modal, setModal] = useState<ModalKind>(null)
+  const [sidebarOpen, setSidebarOpen] = useState(false)
+  const [toast, setToast] = useState<string | null>(null)
+
+  const [fiat, setFiat] = useState(266583)
+  const [btc, setBtc] = useState(0.220385)
+  const [eth, setEth] = useState(1.842)
+  const [btcPrice] = useState(68420.5)
+  const [ethPrice] = useState(3520.4)
+
+  const [displayName, setDisplayName] = useState('Remedy Technologies')
+  const [email, setEmail] = useState(session?.email ?? 'treasury@remedytech.io')
+  const accountNumber = '777316248644'
+  const routingNumber = '021000057'
+
+  const [transactions, setTransactions] = useState<Transaction[]>(initialTransactions)
+  const [cards, setCards] = useState<CardRecord[]>(initialCards)
+  const [notifications, setNotifications] = useState<NotificationRecord[]>(initialNotifications)
+  const [loans, setLoans] = useState<LoanApplication[]>(initialLoans)
+  const [chatOpen, setChatOpen] = useState(false)
+  const [chatMessages, setChatMessages] = useState<ChatMessage[]>(initialChat)
+
+  const toastTimer = useRef<number | null>(null)
+  const replyTimers = useRef<number[]>([])
 
   useEffect(() => {
-    let active = true
-    fetchMemberInvestments(email).then((items) => {
-      if (!active) return
-      setInvestments(items)
-      setLoading(false)
-    })
-    fetchMemberStatus(email).then((memberStatus) => {
-      if (!active) return
-      setStatus(memberStatus)
-    })
+    document.documentElement.classList.toggle('dark', theme === 'dark')
+    localStorage.setItem('hc-dashboard-theme', theme)
+  }, [theme])
+
+  useEffect(() => {
+    localStorage.setItem('hc-dashboard-locale', locale)
+  }, [locale])
+
+  useEffect(() => {
     return () => {
-      active = false
+      if (toastTimer.current) window.clearTimeout(toastTimer.current)
+      replyTimers.current.forEach((timer) => window.clearTimeout(timer))
+      document.documentElement.classList.remove('dark')
     }
-  }, [email])
+  }, [])
 
-  const handle = session?.email?.split('@')[0] ?? 'member'
+  const money = useMemo(() => {
+    const formatter = new Intl.NumberFormat(locale, {
+      style: 'currency',
+      currency: 'USD',
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    })
+    return (value: number) => formatter.format(value)
+  }, [locale])
 
-  const holdings: HoldingView[] = investments.map((holding) => {
-    const price = priceFor(holding.symbol)
-    const value = price * holding.units
-    return { ...holding, price, value, gain: value - holding.costBasisUsd }
-  })
+  const btcAmount = (value: number) => `${value.toFixed(6)} BTC`
 
-  const cashUsd = cashAccounts.reduce((sum, account) => sum + account.balanceUsd, 0)
-  const investmentsUsd = holdings.reduce((sum, holding) => sum + holding.value, 0)
-  const totalUsd = cashUsd + investmentsUsd
+  const dateLabel = (iso: string) => new Intl.DateTimeFormat(locale, { month: 'short', day: 'numeric' }).format(new Date(iso))
 
-  const summary = [
-    { label: 'Total balance', value: totalUsd, icon: Wallet },
-    { label: 'Cash accounts', value: cashUsd, icon: Wallet },
-    { label: 'Investments', value: investmentsUsd, icon: TrendingUp },
-  ]
+  const showToast = (message: string) => {
+    setToast(message)
+    if (toastTimer.current) window.clearTimeout(toastTimer.current)
+    toastTimer.current = window.setTimeout(() => setToast(null), 3400)
+  }
+
+  const addTransaction = (entry: Pick<Transaction, 'name' | 'category' | 'amount' | 'type'> & { status?: Transaction['status'] }) => {
+    setTransactions((current) => [
+      { id: makeId(), date: new Date().toISOString(), status: entry.status ?? 'completed', ...entry },
+      ...current,
+    ])
+  }
+
+  const pushNotification = (title: string, body: string) => {
+    setNotifications((current) => [{ id: makeId(), title, body, time: 'Just now', read: false }, ...current])
+  }
+
+  const navigate = (view: ViewKey) => {
+    setActiveView(view)
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+  }
+
+  const openModal = (kind: ModalKind) => setModal(kind)
+  const closeModal = () => setModal(null)
+  const toggleTheme = () => setTheme((current) => (current === 'dark' ? 'light' : 'dark'))
+  const setLocale = (code: string) => setLocaleState(code)
+
+  const markAllRead = () => setNotifications((current) => current.map((item) => ({ ...item, read: true })))
+  const markRead = (id: string) =>
+    setNotifications((current) => current.map((item) => (item.id === id ? { ...item, read: true } : item)))
+
+  const sendMoney = ({ recipient, amount, memo }: SendInput) => {
+    setFiat((current) => Math.max(0, current - amount))
+    addTransaction({ name: recipient, category: 'Transfer', amount, type: 'debit' })
+    pushNotification('Payment sent', `${money(amount)} was sent to ${recipient}.${memo ? ` Memo: ${memo}` : ''}`)
+    showToast(`${money(amount)} sent to ${recipient}`)
+  }
+
+  const addMoney = ({ amount, source }: AddMoneyInput) => {
+    setFiat((current) => current + amount)
+    addTransaction({ name: source, category: 'Deposit', amount, type: 'credit' })
+    pushNotification('Funds added', `${money(amount)} was added from ${source}.`)
+    showToast(`${money(amount)} added to your balance`)
+  }
+
+  const sendZelle = ({ recipient, amount, memo }: ZelleInput) => {
+    setFiat((current) => Math.max(0, current - amount))
+    addTransaction({ name: recipient, category: 'Zelle', amount, type: 'debit' })
+    pushNotification('Zelle transfer sent', `${money(amount)} was sent to ${recipient}.${memo ? ` Note: ${memo}` : ''}`)
+    showToast(`${money(amount)} sent via Zelle`)
+  }
+
+  const transfer = ({ to, amount, memo, method }: TransferInput) => {
+    setFiat((current) => Math.max(0, current - amount))
+    addTransaction({ name: to, category: method === 'Wire' ? 'Wire' : 'Transfer', amount, type: 'debit' })
+    pushNotification('Transfer initiated', `${money(amount)} is on its way to ${to} via ${method}.${memo ? ` Memo: ${memo}` : ''}`)
+    showToast(`${money(amount)} transfer scheduled`)
+  }
+
+  const payBill = ({ payee, amount, category }: PayBillInput) => {
+    setFiat((current) => Math.max(0, current - amount))
+    addTransaction({ name: payee, category, amount, type: 'debit' })
+    pushNotification('Bill scheduled', `${money(amount)} to ${payee} has been scheduled.`)
+    showToast(`${money(amount)} bill scheduled for ${payee}`)
+  }
+
+  const requestMoney = ({ from, amount, note }: RequestInput) => {
+    pushNotification('Payment request sent', `You requested ${money(amount)} from ${from}.${note ? ` Note: ${note}` : ''}`)
+    showToast(`Request for ${money(amount)} sent to ${from}`)
+  }
+
+  const toggleFreeze = (id: string) => {
+    const card = cards.find((item) => item.id === id)
+    if (!card) return
+    setCards((current) => current.map((item) => (item.id === id ? { ...item, frozen: !item.frozen } : item)))
+    showToast(`${card.label} ${card.frozen ? 'unfrozen' : 'frozen'}`)
+  }
+
+  const addCard = () => {
+    const number = `4${Array.from({ length: 15 }, () => Math.floor(Math.random() * 10)).join('')}`
+    const now = new Date()
+    const expiry = `${String(now.getMonth() + 1).padStart(2, '0')}/${String((now.getFullYear() + 4) % 100).padStart(2, '0')}`
+    const card: CardRecord = {
+      id: makeId(),
+      label: `Virtual card ${cards.length + 1}`,
+      holder: displayName.toUpperCase(),
+      number,
+      expiry,
+      frozen: false,
+      network: 'VISA',
+      tint: cards.length % 2 === 0 ? 'navy' : 'gold',
+    }
+    setCards((current) => [...current, card])
+    pushNotification('New card issued', `${card.label} is ready to use immediately.`)
+    showToast(`${card.label} created`)
+  }
+
+  const tradeCrypto = ({ asset, side, amount }: TradeInput) => {
+    const price = asset === 'BTC' ? btcPrice : ethPrice
+    const held = asset === 'BTC' ? btc : eth
+    if (side === 'buy') {
+      if (amount > fiat) return { ok: false, error: 'Insufficient cash balance' }
+      setFiat((current) => current - amount)
+      if (asset === 'BTC') setBtc((current) => current + amount / price)
+      else setEth((current) => current + amount / price)
+      addTransaction({ name: `Buy ${asset}`, category: 'Crypto', amount, type: 'debit' })
+      pushNotification('Crypto purchase', `You bought ${asset} for ${money(amount)}.`)
+      showToast(`Bought ${asset} for ${money(amount)}`)
+      return { ok: true }
+    }
+    const value = held * price
+    if (amount > value) return { ok: false, error: `You only hold ${money(value)} in ${asset}` }
+    const units = amount / price
+    if (asset === 'BTC') setBtc((current) => Math.max(0, current - units))
+    else setEth((current) => Math.max(0, current - units))
+    setFiat((current) => current + amount)
+    addTransaction({ name: `Sell ${asset}`, category: 'Crypto', amount, type: 'credit' })
+    pushNotification('Crypto sale', `You sold ${asset} for ${money(amount)}.`)
+    showToast(`Sold ${asset} for ${money(amount)}`)
+    return { ok: true }
+  }
+
+  const applyLoan = ({ amount, purpose, term }: LoanInput) => {
+    setLoans((current) => [
+      { id: makeId(), amount, purpose, term, status: 'pending', createdAt: new Date().toISOString() },
+      ...current,
+    ])
+    pushNotification('Loan application received', `Your ${money(amount)} request for ${purpose} is under review.`)
+    showToast('Loan application submitted')
+  }
+
+  const saveProfile = ({ name, email: nextEmail }: ProfileInput) => {
+    setDisplayName(name)
+    setEmail(nextEmail)
+    showToast('Profile updated')
+  }
+
+  const sendChat = (message: string) => {
+    setChatMessages((current) => [...current, { id: makeId(), from: 'user', text: message, time: clock() }])
+    const reply = autoReply(message)
+    const timer = window.setTimeout(() => {
+      setChatMessages((current) => [...current, { id: makeId(), from: 'agent', text: reply, time: clock() }])
+    }, 1000)
+    replyTimers.current.push(timer)
+  }
+
+  const initials = displayName
+    .split(/\s+/)
+    .map((word) => word[0])
+    .join('')
+    .slice(0, 2)
+    .toUpperCase()
+
+  const unread = notifications.filter((item) => !item.read).length
 
   return (
-    <>
-      <PageHero
-        eyebrow="Member dashboard"
-        title={`Welcome back, ${handle}.`}
-        description="Your accounts and holdings at a glance, updated in your selected currency."
-        crumb="Dashboard"
-      >
-        <Button to="/contact" showArrow>
-          Talk to a specialist
-        </Button>
-        <button
-          type="button"
-          onClick={signOut}
-          className="inline-flex items-center gap-2 rounded-full border border-brand-300 bg-white px-5 py-3 text-sm font-semibold text-brand-950 transition-colors hover:border-brand-600 hover:bg-brand-50"
-        >
-          <LogOut className="size-4" aria-hidden="true" />
-          Sign out
-        </button>
-      </PageHero>
-
-      {(status.status === 'pending' || status.status === 'rejected' || status.irsHold) && (
-        <div className="container-page pt-8">
-          <div className="grid gap-4">
-            {status.status === 'pending' && (
-              <div
-                role="alert"
-                className="flex items-start gap-3 rounded-2xl border border-gold-200 bg-gold-50 px-5 py-4 text-sm text-brand-800"
-              >
-                <TriangleAlert className="mt-0.5 size-4 shrink-0 text-gold-600" aria-hidden="true" />
-                <span>
-                  <strong>Application pending.</strong> Your account application is under review. You'll
-                  be able to use your accounts once it's approved.
-                </span>
-              </div>
-            )}
-            {status.status === 'rejected' && (
-              <div
-                role="alert"
-                className="flex items-start gap-3 rounded-2xl border border-red-200 bg-red-50 px-5 py-4 text-sm text-red-800"
-              >
-                <TriangleAlert className="mt-0.5 size-4 shrink-0 text-red-600" aria-hidden="true" />
-                <span>
-                  <strong>Application rejected.</strong> Your account application was not approved. Please
-                  contact support for more information.
-                </span>
-              </div>
-            )}
-            {status.irsHold && (
-              <div
-                role="alert"
-                className="flex items-start gap-3 rounded-2xl border border-gold-200 bg-gold-50 px-5 py-4 text-sm text-brand-800"
-              >
-                <TriangleAlert className="mt-0.5 size-4 shrink-0 text-gold-600" aria-hidden="true" />
-                <span>
-                  <strong>Account under IRS review.</strong> Your account is currently under a regulatory
-                  review hold. Please contact support for more information.
-                </span>
-              </div>
-            )}
-          </div>
-        </div>
-      )}
-
-      <section className="container-page py-16 sm:py-20">
-        <div className="grid gap-5 sm:grid-cols-3">
-          {summary.map(({ label, value, icon: Icon }) => (
-            <div key={label} className="surface-card p-6">
-              <span className="grid size-11 place-items-center rounded-2xl bg-brand-50 text-brand-700">
-                <Icon className="size-5" aria-hidden="true" />
-              </span>
-              <p className="mt-4 text-xs font-semibold uppercase tracking-[0.14em] text-brand-500">
-                {label}
-              </p>
-              <p className="mt-1 font-display text-3xl font-semibold text-brand-950">{format(value)}</p>
+    <DashboardContext.Provider
+      value={{
+        displayName,
+        email,
+        initials,
+        accountMasked: `•••• ${accountNumber.slice(-4)}`,
+        accountNumber,
+        routingNumber,
+        fiat,
+        btc,
+        eth,
+        btcPrice,
+        ethPrice,
+        transactions,
+        cards,
+        notifications,
+        loans,
+        theme,
+        locale,
+        locales: localeOptions,
+        activeView,
+        unread,
+        modal,
+        toast,
+        money,
+        btcAmount,
+        dateLabel,
+        navigate,
+        openModal,
+        closeModal,
+        toggleTheme,
+        setLocale,
+        markAllRead,
+        markRead,
+        sendMoney,
+        addMoney,
+        sendZelle,
+        transfer,
+        payBill,
+        requestMoney,
+        toggleFreeze,
+        addCard,
+        tradeCrypto,
+        applyLoan,
+        saveProfile,
+        chatOpen,
+        setChatOpen,
+        chatMessages,
+        sendChat,
+      }}
+    >
+      <div className="min-h-screen bg-sand-50 text-slate-900 transition-colors dark:bg-[#070e1a] dark:text-slate-100">
+        <Sidebar open={sidebarOpen} onClose={() => setSidebarOpen(false)} />
+        <div className="lg:pl-[278px]">
+          <TopBar onOpenMenu={() => setSidebarOpen(true)} />
+          <main className="mx-auto w-full max-w-[1500px] px-4 py-6 pb-24 sm:px-6 lg:px-8">
+            <div key={activeView} className="animate-rise">
+              <DashboardView />
             </div>
-          ))}
+            <ViewFooter />
+          </main>
         </div>
 
-        <div className="mt-5 grid gap-5 sm:grid-cols-2">
-          <div className="surface-card p-6">
-            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-brand-500">
-              Account number
-            </p>
-            <p className="mt-2 font-mono text-lg font-semibold text-brand-950">
-              {status.accountNumber ?? '—'}
-            </p>
-          </div>
-          <div className="surface-card p-6">
-            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-brand-500">
-              Routing number
-            </p>
-            <p className="mt-2 font-mono text-lg font-semibold text-brand-950">
-              {status.routingNumber ?? '—'}
-            </p>
-          </div>
-        </div>
-      </section>
+        <DashboardModals />
+        <ChatPanel />
 
-      <section className="bg-sand-50 py-16 sm:py-20">
-        <div className="container-page">
-          <SectionHeading eyebrow="Cash accounts" title="Where your cash lives." />
-          <div className="mt-8 grid gap-5 md:grid-cols-3">
-            {cashAccounts.map((account) => (
-              <div key={account.name} className="surface-card p-6">
-                <p className="text-xs font-semibold uppercase tracking-[0.14em] text-brand-500">
-                  {account.type}
-                </p>
-                <h3 className="mt-2 text-lg font-semibold text-brand-950">{account.name}</h3>
-                <p className="mt-4 font-display text-2xl font-semibold text-brand-950">
-                  {format(account.balanceUsd)}
-                </p>
-              </div>
-            ))}
+        {toast && (
+          <div className="fixed bottom-6 left-1/2 z-[100] flex -translate-x-1/2 items-center gap-2 rounded-full bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white shadow-2xl animate-rise dark:bg-white dark:text-slate-900">
+            <CheckCircle2 className="size-4 text-emerald-400 dark:text-emerald-600" aria-hidden="true" />
+            {toast}
           </div>
-        </div>
-      </section>
-
-      <section className="container-page py-16 sm:py-20">
-        <SectionHeading
-          eyebrow="Investments"
-          title="Your holdings."
-          description="Values update with the latest market data converted to your selected currency."
-        />
-        <div className="surface-card mt-8 overflow-hidden">
-          {loading ? (
-            <p className="px-6 py-10 text-center text-sm font-semibold text-brand-600">
-              Loading holdings…
-            </p>
-          ) : holdings.length === 0 ? (
-            <div className="px-6 py-10 text-center">
-              <p className="text-sm font-semibold text-brand-600">No investments yet.</p>
-              <p className="mt-1 text-xs text-brand-500">
-                They'll appear here once they're added to your account.
-              </p>
-            </div>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[640px] text-left text-sm">
-                <thead className="bg-brand-50 text-xs font-semibold uppercase tracking-[0.14em] text-brand-600">
-                  <tr>
-                    <th scope="col" className="px-6 py-4">Asset</th>
-                    <th scope="col" className="px-6 py-4">Units</th>
-                    <th scope="col" className="px-6 py-4">Price</th>
-                    <th scope="col" className="px-6 py-4">Value</th>
-                    <th scope="col" className="px-6 py-4">Gain / loss</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-brand-100">
-                  {holdings.map((holding) => (
-                    <tr key={holding.id} className="transition-colors hover:bg-sand-50">
-                      <th scope="row" className="px-6 py-4">
-                        <span className="block font-semibold text-brand-950">{holding.name}</span>
-                        <span className="block text-xs text-brand-500">{holding.symbol}</span>
-                      </th>
-                      <td className="px-6 py-4 text-brand-700">{holding.units}</td>
-                      <td className="px-6 py-4 text-brand-700">{format(holding.price)}</td>
-                      <td className="px-6 py-4 font-semibold text-brand-950">{format(holding.value)}</td>
-                      <td
-                        className={`px-6 py-4 font-semibold ${
-                          holding.gain >= 0 ? 'text-brand-600' : 'text-red-600'
-                        }`}
-                      >
-                        {holding.gain >= 0 ? '+' : '−'}
-                        {format(Math.abs(holding.gain))}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </div>
-      </section>
-    </>
+        )}
+      </div>
+    </DashboardContext.Provider>
   )
 }

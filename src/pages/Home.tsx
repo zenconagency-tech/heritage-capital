@@ -34,7 +34,7 @@ function HeroDashboard() {
           <div>
             <p className="text-sm text-brand-500">Total balance</p>
             <p className="mt-1 font-display text-4xl font-semibold tracking-tight sm:text-5xl">
-              $124,580.20
+              ••••••
             </p>
           </div>
           <span className="grid size-12 place-items-center rounded-2xl bg-brand-50 text-brand-700">
@@ -78,11 +78,11 @@ function HeroDashboard() {
           </p>
           <div className="mt-3 flex items-center justify-between text-sm">
             <span className="font-medium">Payroll deposit</span>
-            <span className="font-semibold text-brand-700">+$3,240.00</span>
+            <span className="font-semibold text-brand-700">Posted</span>
           </div>
           <div className="mt-2 flex items-center justify-between text-sm">
             <span className="font-medium">Heritage Savings</span>
-            <span className="font-semibold">−$500.00</span>
+            <span className="font-semibold">Posted</span>
           </div>
         </div>
       </div>
