@@ -5,6 +5,7 @@ import App from '../App'
 
 afterEach(() => {
   vi.unstubAllGlobals()
+  localStorage.removeItem('heritage-session')
 })
 
 describe('Heritage Capital interactions', () => {
@@ -132,6 +133,44 @@ describe('Heritage Capital interactions', () => {
 
     expect(await screen.findByRole('alert')).toBeTruthy()
     expect(screen.queryByRole('heading', { name: 'Message sent' })).toBeNull()
+  })
+
+  it('shows the signed-in member total balance on the homepage', async () => {
+    window.history.pushState({}, '', '/')
+    localStorage.setItem(
+      'heritage-session',
+      JSON.stringify({ email: 'holder@example.com', signedInAt: Date.now() }),
+    )
+    const fetchMock = vi.fn().mockImplementation((input: string | URL | Request) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url
+      if (url.includes('/api/members/status')) {
+        return Promise.resolve({
+          ok: true,
+          headers: { get: () => 'application/json' },
+          json: async () => ({ balance: 12500, name: 'Ada Holder', email: 'holder@example.com' }),
+        })
+      }
+      if (url.includes('/api/members/investments')) {
+        return Promise.resolve({
+          ok: true,
+          headers: { get: () => 'application/json' },
+          json: async () => ({ investments: [{ id: 'i1', symbol: 'BTC', name: 'Bitcoin', units: 0.1, valueUsd: 2500 }] }),
+        })
+      }
+      return Promise.resolve({
+        ok: true,
+        headers: { get: () => 'application/json' },
+        json: async () => ({}),
+      })
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    render(<App />)
+
+    await waitFor(() => {
+      const value = screen.getByText('Total balance').nextElementSibling?.textContent ?? ''
+      expect(value).not.toBe('••••••')
+      expect(value).toMatch(/15/)
+    })
   })
 
   it('signs in and lands on the dashboard', async () => {

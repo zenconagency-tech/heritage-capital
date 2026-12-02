@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react'
 import { Check, Clock3, Mail, MapPin, Phone, Quote, ShieldCheck, Smartphone, Sparkles, TrendingUp } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '../components/Button'
@@ -8,13 +9,38 @@ import { RateCard } from '../components/RateCard'
 import { SectionHeading } from '../components/SectionHeading'
 import { ServiceCard } from '../components/ServiceCard'
 import { StatsStrip } from '../components/StatsStrip'
+import { useAuth } from '../context/authStore'
 import { useContent } from '../context/contentStore'
+import { useCurrency } from '../context/currencyStore'
 import { principles, testimonials } from '../data/site'
+import { fetchMemberInvestments, fetchMemberStatus } from '../services/contentApi'
 
 const chartBars = [38, 52, 44, 70, 58, 82, 94]
 
 function HeroDashboard() {
   const { t } = useTranslation()
+  const { session } = useAuth()
+  const { format } = useCurrency()
+  const [balanceState, setBalanceState] = useState<{ email: string; balance: number } | null>(null)
+
+  useEffect(() => {
+    const email = session?.email?.trim().toLowerCase()
+    if (!email) return
+
+    let active = true
+    Promise.all([fetchMemberStatus(email), fetchMemberInvestments(email)]).then(([status, investments]) => {
+      if (!active) return
+      const cryptoTotal = investments.reduce((sum, holding) => sum + (Number(holding.valueUsd) || 0), 0)
+      setBalanceState({ email, balance: (Number(status.balance) || 0) + cryptoTotal })
+    })
+
+    return () => {
+      active = false
+    }
+  }, [session?.email])
+
+  const sessionEmail = session?.email?.trim().toLowerCase()
+  const balance = balanceState && balanceState.email === sessionEmail ? balanceState.balance : null
 
   return (
     <div className="relative">
@@ -34,7 +60,7 @@ function HeroDashboard() {
           <div>
             <p className="text-sm text-brand-500">Total balance</p>
             <p className="mt-1 font-display text-4xl font-semibold tracking-tight sm:text-5xl">
-              ••••••
+              {balance !== null ? format(balance) : '••••••'}
             </p>
           </div>
           <span className="grid size-12 place-items-center rounded-2xl bg-brand-50 text-brand-700">
