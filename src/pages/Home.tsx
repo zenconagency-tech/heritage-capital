@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { Button } from '../components/Button'
 import { CtaBanner } from '../components/CtaBanner'
 import { FeatureGrid } from '../components/FeatureGrid'
+import { InvestmentPlans } from '../components/InvestmentPlans'
 import { RateCard } from '../components/RateCard'
 import { SectionHeading } from '../components/SectionHeading'
 import { ServiceCard } from '../components/ServiceCard'
@@ -118,7 +119,7 @@ export function Home() {
               {t('home.heroDesc')}
             </p>
             <div className="mt-9 flex flex-wrap gap-3">
-              <Button to="/contact" variant="light" size="lg" showArrow>
+              <Button to="/register" variant="light" size="lg" showArrow>
                 {t('actions.openAccount')}
               </Button>
               <Button
@@ -167,6 +168,20 @@ export function Home() {
           to change and may vary by qualification and term. Full disclosures provided before
           account opening.
         </p>
+      </section>
+
+      <section className="bg-brand-50 py-20 sm:py-24">
+        <div className="container-page">
+          <SectionHeading
+            eyebrow="Investment plans"
+            title="Put your capital to work."
+            description="Choose a tiered plan with clear daily returns, then open an investment account to get started."
+            align="center"
+          />
+          <div className="mt-10">
+            <InvestmentPlans />
+          </div>
+        </div>
       </section>
 
       <section className="bg-sand-50 py-20 sm:py-24">

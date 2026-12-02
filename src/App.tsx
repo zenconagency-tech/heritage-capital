@@ -30,6 +30,7 @@ import { Login } from './pages/Login'
 import { NotFound } from './pages/NotFound'
 import { Personal } from './pages/Personal'
 import { Privacy } from './pages/Privacy'
+import { Register } from './pages/Register'
 import { Terms } from './pages/Terms'
 import { Wealth } from './pages/Wealth'
 
@@ -53,6 +54,7 @@ export default function App() {
                   <Route path="about" element={<About />} />
                   <Route path="contact" element={<Contact />} />
                   <Route path="login" element={<Login />} />
+                  <Route path="register" element={<Register />} />
                   <Route
                     path="dashboard"
                     element={

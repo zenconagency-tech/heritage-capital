@@ -83,6 +83,8 @@ create table if not exists members (
   status text not null default 'pending',
   suspended boolean not null default false,
   irs_hold boolean not null default false,
+  account_type text not null default 'personal',
+  password_hash text,
   account_number text,
   routing_number text,
   signed_in_at timestamptz not null default now(),
@@ -123,6 +125,35 @@ create table if not exists transactions (
 );
 
 create index if not exists idx_transactions_member_email on transactions (member_email);
+
+-- -----------------------------------------------------------------------------
+-- 8. investment_plans — tiered investment plans (borrowed from Nova Capital)
+-- -----------------------------------------------------------------------------
+create table if not exists investment_plans (
+  id uuid primary key default gen_random_uuid(),
+  name text not null,
+  min_amount numeric(18, 2) not null default 100,
+  max_amount numeric(18, 2),
+  daily_roi numeric(5, 2) not null,
+  duration_days integer not null,
+  features jsonb not null default '[]'::jsonb,
+  is_active boolean not null default true,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+insert into investment_plans (name, min_amount, max_amount, daily_roi, duration_days, features)
+select v.name, v.min_amount, v.max_amount, v.daily_roi, v.duration_days, v.features::jsonb
+from (values
+  ('Starter', 500::numeric, 1999::numeric, 1.2::numeric, 30, '["Basic support", "Weekly reports"]'),
+  ('Silver', 2000::numeric, 4999::numeric, 1.8::numeric, 60, '["Priority support", "Daily reports", "Auto-compounding"]'),
+  ('Gold', 5000::numeric, 9999::numeric, 2.5::numeric, 90, '["Dedicated manager", "Daily reports", "Auto-compounding", "Referral bonus"]'),
+  ('Platinum', 10000::numeric, 20000::numeric, 3.5::numeric, 180, '["VIP manager", "Real-time reports", "Auto-compounding", "Priority withdrawals", "Referral bonus"]'),
+  ('Diamond', 20001::numeric, null::numeric, 5.0::numeric, 365, '["VIP manager", "Real-time reports", "Auto-compounding", "Priority withdrawals", "Referral bonus", "Exclusive signals"]')
+) as v(name, min_amount, max_amount, daily_roi, duration_days, features)
+where not exists (
+  select 1 from investment_plans p where lower(p.name) = lower(v.name)
+);
 
 -- -----------------------------------------------------------------------------
 -- Seed the content tables from the current static defaults so the live site has

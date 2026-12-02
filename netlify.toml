@@ -35,6 +35,12 @@
   status = 200
   force = true
 
+[[redirects]]
+  from = "/api/investment-plans"
+  to = "/.netlify/functions/admin/investment-plans"
+  status = 200
+  force = true
+
 # Single-page app fallback so deep links resolve to the React router.
 [[redirects]]
   from = "/*"

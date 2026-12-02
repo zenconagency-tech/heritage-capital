@@ -130,3 +130,26 @@ export async function fetchMemberStatus(email: string): Promise<MemberStatus> {
     return { irsHold: false, suspended: false, status: 'pending', accountNumber: null, routingNumber: null }
   }
 }
+
+export type InvestmentPlan = {
+  id: string
+  name: string
+  minAmount: number
+  maxAmount: number | null
+  dailyRoi: number
+  durationDays: number
+  features: string[]
+}
+
+export async function fetchInvestmentPlans(): Promise<InvestmentPlan[]> {
+  try {
+    const response = await fetch('/api/investment-plans', { headers: { Accept: 'application/json' } })
+    if (!response.ok) return []
+    const contentType = response.headers.get('content-type') ?? ''
+    if (!contentType.includes('application/json')) return []
+    const data = (await response.json()) as { plans?: InvestmentPlan[] }
+    return Array.isArray(data.plans) ? data.plans : []
+  } catch {
+    return []
+  }
+}

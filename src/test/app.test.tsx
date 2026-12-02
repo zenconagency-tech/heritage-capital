@@ -136,6 +136,12 @@ describe('Heritage Capital interactions', () => {
 
   it('signs in and lands on the dashboard', async () => {
     const user = userEvent.setup()
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      headers: { get: () => 'application/json' },
+      json: async () => ({ ok: true }),
+    })
+    vi.stubGlobal('fetch', fetchMock)
     render(<App />)
 
     await user.click(within(screen.getByRole('banner')).getByRole('link', { name: 'Sign in' }))

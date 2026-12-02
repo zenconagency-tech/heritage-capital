@@ -4,13 +4,15 @@ import { LockKeyhole, Mail } from 'lucide-react'
 import { Link, useNavigate } from 'react-router-dom'
 import { PageHero } from '../components/PageHero'
 import { useAuth } from '../context/authStore'
+import { loginMember } from '../services/auth'
 
 export function Login() {
   const { signIn } = useAuth()
   const navigate = useNavigate()
   const [error, setError] = useState<string | null>(null)
+  const [submitting, setSubmitting] = useState(false)
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const data = new FormData(event.currentTarget)
     const email = String(data.get('email') ?? '').trim()
@@ -18,6 +20,15 @@ export function Login() {
 
     if (!email || !password) {
       setError('Enter your email and password to continue.')
+      return
+    }
+
+    setSubmitting(true)
+    setError(null)
+    const result = await loginMember(email, password)
+    setSubmitting(false)
+    if (!result.ok) {
+      setError(result.error ?? 'Sign in failed.')
       return
     }
 
@@ -83,9 +94,10 @@ export function Login() {
 
               <button
                 type="submit"
-                className="inline-flex items-center justify-center rounded-full bg-brand-950 px-6 py-3.5 text-sm font-semibold text-white transition-colors hover:bg-brand-800"
+                disabled={submitting}
+                className="inline-flex items-center justify-center rounded-full bg-brand-950 px-6 py-3.5 text-sm font-semibold text-white transition-colors hover:bg-brand-800 disabled:cursor-not-allowed disabled:opacity-60"
               >
-                Sign in
+                {submitting ? 'Signing in…' : 'Sign in'}
               </button>
             </form>
           </div>
@@ -95,8 +107,8 @@ export function Login() {
               <Mail className="size-4" aria-hidden="true" />
               Trouble signing in?
             </Link>
-            <Link className="font-semibold hover:text-brand-950" to="/contact">
-              Open an account
+            <Link className="font-semibold hover:text-brand-950" to="/register">
+              Create an account
             </Link>
           </div>
         </div>

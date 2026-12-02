@@ -135,6 +135,7 @@ export function Contact() {
                     <option value="business">Business banking</option>
                     <option value="lending">Loans and credit</option>
                     <option value="wealth">Wealth and retirement</option>
+                    <option value="investment">Investment account</option>
                     <option value="support">Existing account support</option>
                   </select>
                 </div>

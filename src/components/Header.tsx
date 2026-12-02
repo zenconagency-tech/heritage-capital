@@ -89,7 +89,7 @@ export function Header() {
                 >
                   {t('actions.signIn')}
                 </Link>
-                <Button to="/contact" size="sm" onClick={closeMenu}>
+                <Button to="/register" size="sm" onClick={closeMenu}>
                   {t('actions.openAccount')}
                 </Button>
               </>
@@ -146,7 +146,7 @@ export function Header() {
                   >
                     {t('actions.signIn')}
                   </Link>
-                  <Button to="/contact" className="mt-3 w-full" onClick={closeMenu}>
+                  <Button to="/register" className="mt-3 w-full" onClick={closeMenu}>
                     {t('actions.openAccount')}
                   </Button>
                 </>

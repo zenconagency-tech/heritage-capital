@@ -18,6 +18,14 @@ function statusBadgeStyle(status: MemberRecord['status']) {
   return 'bg-gold-50 text-gold-700'
 }
 
+const accountTypeLabels: Record<MemberRecord['accountType'], string> = {
+  personal: 'Personal',
+  business: 'Business',
+  loans: 'Lending',
+  wealth: 'Wealth',
+  investment: 'Investment',
+}
+
 export function AdminMembers() {
   const [members, setMembers] = useState<MemberRecord[]>([])
   const [loading, setLoading] = useState(true)
@@ -124,6 +132,9 @@ export function AdminMembers() {
                   <td className="px-6 py-4 font-semibold text-brand-950">{member.email}</td>
                   <td className="px-6 py-4 text-brand-700">{member.name || '—'}</td>
                   <td className="px-6 py-4">
+                    <span className="block text-xs font-semibold uppercase tracking-[0.12em] text-brand-500">
+                      {accountTypeLabels[member.accountType] ?? member.accountType}
+                    </span>
                     <span className="block font-mono text-sm text-brand-950">
                       {member.accountNumber ?? '—'}
                     </span>

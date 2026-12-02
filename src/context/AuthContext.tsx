@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
-import { trackMemberSignIn } from '../services/adminApi'
 import { AuthContext } from './authStore'
 import type { Session } from './authStore'
 
@@ -31,7 +30,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const signIn = useCallback((email: string) => {
     setSession({ email: email.trim(), signedInAt: Date.now() })
-    void trackMemberSignIn(email.trim())
   }, [])
 
   const signOut = useCallback(() => setSession(null), [])

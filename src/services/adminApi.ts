@@ -2,23 +2,11 @@ import type { ContentRecord, ProductRecord, RateRecord, RateRowRecord } from './
 
 export const adminEnabled = (import.meta.env.VITE_ENABLE_ADMIN as string | undefined) === 'true'
 
-// Best-effort tracking of public sign-ins so admins can see member activity.
-export async function trackMemberSignIn(email: string) {
-  if (!adminEnabled) return
-  try {
-    await fetch('/api/members/track', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email }),
-    })
-  } catch {
-    // Non-critical: ignore tracking failures.
-  }
-}
-
 export type AdminSession = { email: string; isAdmin: boolean }
 
 export type MemberStatus = 'pending' | 'approved' | 'rejected'
+
+export type AccountType = 'personal' | 'business' | 'loans' | 'wealth' | 'investment'
 
 export type MemberRecord = {
   id: string
@@ -27,6 +15,7 @@ export type MemberRecord = {
   status: MemberStatus
   suspended: boolean
   irsHold: boolean
+  accountType: AccountType
   accountNumber: string | null
   routingNumber: string | null
   signedInAt: string

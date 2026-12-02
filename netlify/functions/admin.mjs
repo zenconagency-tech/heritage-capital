@@ -106,6 +106,42 @@ function clearCookie() {
   return `${COOKIE_NAME}=; HttpOnly; Path=/; SameSite=Lax; Max-Age=0`
 }
 
+// --- Password hashing (PBKDF2 via Web Crypto, works in Node 20) -------------
+const PBKDF2_ITERATIONS = 100000
+const ACCOUNT_TYPES = ['personal', 'business', 'loans', 'wealth', 'investment']
+
+function randomHex(bytes = 16) {
+  const arr = new Uint8Array(bytes)
+  globalThis.crypto.getRandomValues(arr)
+  return [...arr].map((b) => b.toString(16).padStart(2, '0')).join('')
+}
+
+async function hashPassword(password, salt) {
+  const encoder = new TextEncoder()
+  const keyMaterial = await globalThis.crypto.subtle.importKey(
+    'raw',
+    encoder.encode(password),
+    'PBKDF2',
+    false,
+    ['deriveBits'],
+  )
+  const bits = await globalThis.crypto.subtle.deriveBits(
+    { name: 'PBKDF2', salt: encoder.encode(salt), iterations: PBKDF2_ITERATIONS, hash: 'SHA-256' },
+    keyMaterial,
+    256,
+  )
+  return [...new Uint8Array(bits)].map((b) => b.toString(16).padStart(2, '0')).join('')
+}
+
+async function verifyPassword(password, stored) {
+  const [salt, hash] = String(stored ?? '').split(':')
+  if (!salt || !hash) return false
+  const computed = await hashPassword(password, salt)
+  return computed === hash
+}
+
+const accountType = (value) => (ACCOUNT_TYPES.includes(value) ? value : 'personal')
+
 // --- Routing ----------------------------------------------------------------
 const FUNCTION_PREFIX = '/.netlify/functions/admin'
 
@@ -194,6 +230,7 @@ function memberRow(row) {
     status: row.status ?? 'pending',
     suspended: Boolean(row.suspended),
     irsHold: Boolean(row.irs_hold),
+    accountType: row.account_type ?? 'personal',
     accountNumber: row.account_number ?? null,
     routingNumber: row.routing_number ?? null,
     signedInAt: row.signed_in_at,
@@ -224,6 +261,18 @@ function transactionRow(row) {
     amount: Number(row.amount ?? 0),
     category: row.category ?? '',
     createdAt: row.created_at,
+  }
+}
+
+function planRow(row) {
+  return {
+    id: row.id,
+    name: row.name,
+    minAmount: Number(row.min_amount ?? 0),
+    maxAmount: row.max_amount !== null && row.max_amount !== undefined ? Number(row.max_amount) : null,
+    dailyRoi: Number(row.daily_roi ?? 0),
+    durationDays: row.duration_days,
+    features: Array.isArray(row.features) ? row.features.map(String) : [],
   }
 }
 
@@ -312,6 +361,79 @@ async function handleMemberStatus(email) {
       routingNumber: data?.routing_number ?? null,
     }),
   }
+}
+
+// --- Registration / login ---------------------------------------------------
+async function handleRegister(body) {
+  const notConfigured = requireBackend()
+  if (notConfigured) return { error: notConfigured }
+
+  const name = String(body?.name ?? '').trim()
+  const email = String(body?.email ?? '').trim().toLowerCase()
+  const password = String(body?.password ?? '')
+  const type = accountType(body?.accountType)
+
+  if (name.length < 2) return { error: json(400, { error: 'Please enter your full name.' }) }
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { error: json(400, { error: 'Please enter a valid email address.' }) }
+  if (password.length < 6) return { error: json(400, { error: 'Password must be at least 6 characters.' }) }
+
+  const { data: existing } = await supabase.from('members').select('id').eq('email', email).maybeSingle()
+  if (existing) return { error: json(409, { error: 'An account with this email already exists.' }) }
+
+  const salt = randomHex(16)
+  const hash = await hashPassword(password, salt)
+  const { error } = await supabase.from('members').insert({
+    email,
+    name,
+    status: 'pending',
+    account_type: type,
+    password_hash: `${salt}:${hash}`,
+    account_number: generateAccountNumber(),
+    routing_number: generateRoutingNumber(),
+    signed_in_at: new Date().toISOString(),
+  })
+  if (error) return { error: json(500, { error: error.message }) }
+  return { response: json(200, { ok: true }) }
+}
+
+async function handleLogin(body) {
+  const notConfigured = requireBackend()
+  if (notConfigured) return { error: notConfigured }
+
+  const email = String(body?.email ?? '').trim().toLowerCase()
+  const password = String(body?.password ?? '')
+
+  const { data: member } = await supabase
+    .from('members')
+    .select('id, password_hash, status')
+    .eq('email', email)
+    .maybeSingle()
+
+  if (!member || !(await verifyPassword(password, member.password_hash))) {
+    return { error: json(401, { error: 'Invalid email or password.' }) }
+  }
+  if (member.status === 'pending') {
+    return { error: json(403, { error: 'Your application is still pending review.' }) }
+  }
+  if (member.status === 'rejected') {
+    return { error: json(403, { error: 'Your application was rejected. Please contact support.' }) }
+  }
+
+  await supabase.from('members').update({ signed_in_at: new Date().toISOString() }).eq('id', member.id)
+  return { response: json(200, { ok: true, email }) }
+}
+
+// --- Investment plans (public read) ----------------------------------------
+async function handleInvestmentPlans() {
+  const notConfigured = requireBackend()
+  if (notConfigured) return { error: notConfigured }
+  const { data, error } = await supabase
+    .from('investment_plans')
+    .select('*')
+    .eq('is_active', true)
+    .order('min_amount', { ascending: true })
+  if (error) return { error: json(500, { error: error.message }) }
+  return { response: json(200, { plans: (data ?? []).map(planRow) }) }
 }
 
 // --- Admin auth -------------------------------------------------------------
@@ -441,6 +563,7 @@ function memberPayload(body) {
   }
   const status = ['pending', 'approved', 'rejected'].includes(body?.status) ? body.status : undefined
   if (status) payload.status = status
+  if (ACCOUNT_TYPES.includes(body?.accountType)) payload.account_type = body.accountType
   return payload
 }
 
@@ -457,6 +580,7 @@ function memberCreatePayload(body) {
   return {
     ...memberPayload(body),
     status,
+    account_type: ACCOUNT_TYPES.includes(body?.accountType) ? body.accountType : 'personal',
     account_number: generateAccountNumber(),
     routing_number: generateRoutingNumber(),
   }
@@ -509,6 +633,18 @@ export default async function handler(request) {
   if (route === 'members/status' && method === 'GET') {
     const email = String(new URL(request.url).searchParams.get('email') ?? '').trim().toLowerCase()
     const result = await handleMemberStatus(email)
+    return result.error ?? result.response
+  }
+  if (route === 'members/register' && method === 'POST') {
+    const result = await handleRegister(body)
+    return result.error ?? result.response
+  }
+  if (route === 'members/login' && method === 'POST') {
+    const result = await handleLogin(body)
+    return result.error ?? result.response
+  }
+  if (route === 'investment-plans' && method === 'GET') {
+    const result = await handleInvestmentPlans()
     return result.error ?? result.response
   }
 
