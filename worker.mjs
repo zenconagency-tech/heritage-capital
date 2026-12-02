@@ -444,6 +444,8 @@ async function handleMemberStatus(supabase, email) {
   if (notConfigured) return notConfigured
   if (!email) {
     return json(200, {
+      name: '',
+      email: '',
       irsHold: false,
       suspended: false,
       status: 'pending',
@@ -454,12 +456,14 @@ async function handleMemberStatus(supabase, email) {
   }
   const { data, error } = await supabase
     .from('members')
-    .select('irs_hold, suspended, status, account_number, routing_number')
+    .select('name, email, irs_hold, suspended, status, account_number, routing_number')
     .eq('email', email)
     .maybeSingle()
   if (error) return json(500, { error: error.message })
   const balance = await handleMemberBalance(supabase, email)
   return json(200, {
+    name: data?.name ?? '',
+    email: data?.email ?? email,
     irsHold: Boolean(data?.irs_hold),
     suspended: Boolean(data?.suspended),
     status: data?.status ?? 'pending',
@@ -467,6 +471,20 @@ async function handleMemberStatus(supabase, email) {
     routingNumber: data?.routing_number ?? null,
     balance: balance ?? 0,
   })
+}
+
+// --- Member transactions (public read for the dashboard) ---------------------
+async function handleMemberTransactions(supabase, email) {
+  const notConfigured = requireBackend(supabase)
+  if (notConfigured) return notConfigured
+  if (!email) return json(200, { transactions: [] })
+  const { data, error } = await supabase
+    .from('transactions')
+    .select('*')
+    .eq('member_email', email)
+    .order('datetime', { ascending: false })
+  if (error) return json(500, { error: error.message })
+  return json(200, { transactions: (data ?? []).map(transactionRow) })
 }
 
 // --- Registration / login ---------------------------------------------------
@@ -694,6 +712,10 @@ async function handleApi(request, env, url) {
   if (url.pathname === '/api/members/status' && method === 'GET') {
     const email = String(url.searchParams.get('email') ?? '').trim().toLowerCase()
     return handleMemberStatus(supabase, email)
+  }
+  if (url.pathname === '/api/members/transactions' && method === 'GET') {
+    const email = String(url.searchParams.get('email') ?? '').trim().toLowerCase()
+    return handleMemberTransactions(supabase, email)
   }
   if (url.pathname === '/api/members/register' && method === 'POST') return handleRegister(supabase, body)
   if (url.pathname === '/api/members/login' && method === 'POST') return handleLogin(supabase, body)

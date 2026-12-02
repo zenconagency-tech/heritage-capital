@@ -2,10 +2,10 @@ import { useCallback, useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
   ArrowLeftRight,
-  Bitcoin,
   Bell,
   Check,
   ChevronDown,
+  Coins,
   CreditCard,
   Globe,
   Globe2,
@@ -151,8 +151,8 @@ export function Sidebar({ open, onClose }: { open: boolean; onClose: () => void 
           </button>
           <button type="button" onClick={() => go('crypto')} className={cn(itemBase, 'mt-1', activeView === 'crypto' ? activeItem : idleItem)}>
             <ActiveBar show={activeView === 'crypto'} />
-            <Bitcoin className="size-5 shrink-0" aria-hidden="true" />
-            Crypto
+            <Coins className="size-5 shrink-0" aria-hidden="true" />
+            Crypto wallet
           </button>
           <button type="button" onClick={() => go('loans')} className={cn(itemBase, 'mt-1', activeView === 'loans' ? activeItem : idleItem)}>
             <ActiveBar show={activeView === 'loans'} />

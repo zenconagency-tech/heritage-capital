@@ -18,62 +18,131 @@ import {
   Wifi,
 } from 'lucide-react'
 import { useDashboard } from './context'
-import type { CardRecord } from './context'
+import type { CardRecord, Transaction } from './context'
 import { cn, Donut, Sparkline, ZelleMark } from './ui'
 
+type MonthBucket = {
+  key: string
+  deposits: number
+  expenses: number
+  volume: number
+  balance: number
+}
+
+function monthKey(date: Date) {
+  return `${date.getFullYear()}-${date.getMonth()}`
+}
+
+function monthStart(date: Date, offset = 0) {
+  return new Date(date.getFullYear(), date.getMonth() + offset, 1)
+}
+
+function buildMonthlyBuckets(transactions: Transaction[], months = 9): MonthBucket[] {
+  const now = new Date()
+  const buckets: MonthBucket[] = []
+  for (let index = months - 1; index >= 0; index -= 1) {
+    const date = monthStart(now, -index)
+    buckets.push({
+      key: monthKey(date),
+      deposits: 0,
+      expenses: 0,
+      volume: 0,
+      balance: 0,
+    })
+  }
+
+  const completed = transactions.filter((transaction) => transaction.status === 'completed')
+  const windowStart = monthStart(now, -(months - 1))
+
+  for (const transaction of completed) {
+    const date = new Date(transaction.date)
+    const bucket = buckets.find((item) => item.key === monthKey(date))
+    if (!bucket) continue
+    if (transaction.type === 'credit') bucket.deposits += transaction.amount
+    else bucket.expenses += transaction.amount
+    bucket.volume += transaction.amount
+  }
+
+  let balance = completed
+    .filter((transaction) => new Date(transaction.date) < windowStart)
+    .reduce((sum, transaction) => sum + (transaction.type === 'credit' ? transaction.amount : -transaction.amount), 0)
+  for (const bucket of buckets) {
+    balance += bucket.deposits - bucket.expenses
+    bucket.balance = balance
+  }
+
+  return buckets
+}
+
+function percentChange(current: number, previous: number) {
+  if (previous <= 0) return current > 0 ? 100 : null
+  return ((current - previous) / previous) * 100
+}
+
+function formatPercent(value: number | null) {
+  if (value === null) return '—'
+  return `${value > 0 ? '+' : ''}${value.toFixed(1)}%`
+}
+
 function SummaryCards() {
-  const { fiat, btc, eth, btcPrice, ethPrice, money, transactions } = useDashboard()
-  const cryptoValue = btc * btcPrice + eth * ethPrice
-  const deposits = transactions.filter((transaction) => transaction.type === 'credit').reduce((sum, item) => sum + item.amount, 0)
-  const expenses = transactions.filter((transaction) => transaction.type === 'debit').reduce((sum, item) => sum + item.amount, 0)
+  const { fiat, cryptoTotal, money, transactions } = useDashboard()
+  const buckets = buildMonthlyBuckets(transactions)
+  const current = buckets[buckets.length - 1]
+  const previous = buckets.length > 1 ? buckets[buckets.length - 2] : null
+  const previousBalance = previous?.balance ?? 0
+
+  const balanceDelta = percentChange(fiat, previousBalance)
+  const depositsDelta = percentChange(current.deposits, previous?.deposits ?? 0)
+  const expensesDelta = percentChange(current.expenses, previous?.expenses ?? 0)
+  const volumeDelta = percentChange(current.volume, previous?.volume ?? 0)
 
   const cards = [
     {
       label: 'Available Balance',
       value: money(fiat),
-      note: `${money(fiat + cryptoValue)} total portfolio`,
-      delta: '+2.4%',
-      up: true,
+      note: `${money(fiat + cryptoTotal)} total portfolio`,
+      delta: formatPercent(balanceDelta),
+      up: balanceDelta === null || balanceDelta >= 0,
       icon: Wallet,
       stroke: '#b98f34',
       fill: 'rgba(185,143,52,0.16)',
-      spark: [42, 48, 45, 58, 54, 66, 63, 72, 80],
+      spark: buckets.map((bucket) => bucket.balance),
       iconTone: 'bg-gold-100 text-gold-700 dark:bg-gold-400/15 dark:text-gold-200',
     },
     {
       label: 'Monthly Deposits',
-      value: money(deposits),
-      note: 'Incoming this cycle',
-      delta: '+8.1%',
-      up: true,
+      value: money(current.deposits),
+      note: 'Incoming this month',
+      delta: formatPercent(depositsDelta),
+      up: depositsDelta === null || depositsDelta >= 0,
       icon: ArrowDownLeft,
       stroke: '#059669',
       fill: 'rgba(5,150,105,0.14)',
-      spark: [30, 34, 32, 40, 44, 42, 52, 58, 64],
+      spark: buckets.map((bucket) => bucket.deposits),
       iconTone: 'bg-emerald-50 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-300',
     },
     {
       label: 'Monthly Expenses',
-      value: money(expenses),
-      note: 'Outgoing this cycle',
-      delta: '-3.2%',
-      up: false,
+      value: money(current.expenses),
+      note: 'Outgoing this month',
+      delta: formatPercent(expensesDelta),
+      up: expensesDelta !== null && expensesDelta <= 0,
       icon: ArrowUpRight,
       stroke: '#e11d48',
       fill: 'rgba(225,29,72,0.12)',
-      spark: [60, 56, 58, 50, 52, 44, 46, 38, 36],
+      spark: buckets.map((bucket) => bucket.expenses),
       iconTone: 'bg-rose-50 text-rose-500 dark:bg-rose-500/15 dark:text-rose-300',
     },
     {
       label: 'Total Volume',
-      value: money(deposits + expenses),
+      value: money(current.volume),
       note: 'Processed this month',
-      delta: '+12.6%',
-      up: true,
+      delta: formatPercent(volumeDelta),
+      up: volumeDelta === null || volumeDelta >= 0,
       icon: Activity,
       stroke: '#2b5d7c',
       fill: 'rgba(43,93,124,0.16)',
-      spark: [24, 32, 30, 44, 40, 52, 58, 54, 68],
+      spark: buckets.map((bucket) => bucket.volume),
       iconTone: 'bg-brand-50 text-brand-700 dark:bg-brand-500/15 dark:text-brand-200',
     },
   ]
@@ -111,7 +180,8 @@ function SummaryCards() {
 }
 
 function HeroCard() {
-  const { displayName, accountMasked, fiat, btc, eth, btcPrice, ethPrice, money, btcAmount, openModal } = useDashboard()
+  const { displayName, accountMasked, fiat, holdings, cryptoTotal, money, openModal } = useDashboard()
+  const walletSymbols = holdings.slice(0, 3).map((holding) => holding.symbol)
 
   return (
     <section className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#0c1f3a] via-[#0a2344] to-[#050d1c] p-6 text-white shadow-[0_30px_80px_-40px_rgba(10,27,40,0.9)] sm:p-8">
@@ -140,9 +210,11 @@ function HeroCard() {
             <p className="mt-0.5 text-xs text-brand-100/50">USD · Available</p>
           </div>
           <div>
-            <p className="text-xs font-medium text-brand-100/60">Bitcoin Balance</p>
-            <p className="mt-1 text-3xl font-semibold tracking-tight text-white">{btcAmount(btc)}</p>
-            <p className="mt-0.5 text-xs text-brand-100/50">BTC · Custody wallet</p>
+            <p className="text-xs font-medium text-brand-100/60">Crypto Wallet</p>
+            <p className="mt-1 text-3xl font-semibold tracking-tight text-white">{money(cryptoTotal)}</p>
+            <p className="mt-0.5 text-xs text-brand-100/50">
+              {walletSymbols.length > 0 ? `${walletSymbols.join(' · ')} · Multi-asset custody` : 'No crypto assets yet'}
+            </p>
           </div>
         </div>
 
@@ -150,7 +222,7 @@ function HeroCard() {
           <div>
             <p className="text-xs font-medium text-brand-100/60">Total Portfolio</p>
             <p className="mt-1 text-4xl font-semibold tracking-tight text-gold-300 drop-shadow-[0_0_26px_rgba(207,170,82,0.55)]">
-              {money(fiat + btc * btcPrice + eth * ethPrice)}
+              {money(fiat + cryptoTotal)}
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
@@ -214,11 +286,10 @@ function QuickActions() {
 }
 
 function PortfolioCard() {
-  const { fiat, btc, eth, btcPrice, ethPrice, money } = useDashboard()
-  const cryptoValue = btc * btcPrice + eth * ethPrice
-  const total = fiat + cryptoValue || 1
+  const { fiat, cryptoTotal, holdings, money } = useDashboard()
+  const total = fiat + cryptoTotal || 1
   const fiatPct = (fiat / total) * 100
-  const cryptoPct = (cryptoValue / total) * 100
+  const cryptoPct = (cryptoTotal / total) * 100
 
   return (
     <section className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_18px_50px_-34px_rgba(10,27,40,0.4)] dark:border-white/10 dark:bg-[#0f1729]">
@@ -233,7 +304,7 @@ function PortfolioCard() {
         <Donut
           segments={[
             { label: 'Fiat', value: fiat, color: '#b98f34' },
-            { label: 'Crypto', value: cryptoValue, color: '#2b5d7c' },
+            { label: 'Crypto', value: cryptoTotal, color: '#2b5d7c' },
           ]}
           size={168}
           thickness={20}
@@ -259,9 +330,14 @@ function PortfolioCard() {
             <span className="flex items-center gap-2 text-xs font-medium text-slate-600 dark:text-slate-300">
               <span className="size-2.5 rounded-full bg-brand-500" aria-hidden="true" />
               Crypto
+              {holdings.length > 0 && (
+                <span className="rounded-full bg-brand-50 px-1.5 py-0.5 text-[10px] font-semibold text-brand-700 dark:bg-brand-500/15 dark:text-brand-200">
+                  {holdings.length}
+                </span>
+              )}
             </span>
             <span className="text-right">
-              <span className="block text-sm font-semibold text-slate-900 dark:text-white">{money(cryptoValue)}</span>
+              <span className="block text-sm font-semibold text-slate-900 dark:text-white">{money(cryptoTotal)}</span>
               <span className="block text-[11px] text-slate-400">{cryptoPct.toFixed(1)}%</span>
             </span>
           </div>

@@ -340,27 +340,71 @@ async function handleMemberInvestments(email) {
 }
 
 // --- Member status (public read for the dashboard) ---------------------------
+// Balance is derived from the member's successful transaction records written
+// by the admin, matching the Worker implementation.
+async function handleMemberBalance(email) {
+  const { data, error } = await supabase
+    .from('transactions')
+    .select('amount, type, status')
+    .eq('member_email', email)
+  if (error) return null
+  return (data ?? []).reduce((sum, tx) => {
+    if (tx.status !== 'successful') return sum
+    const amount = Math.abs(Number(tx.amount ?? 0))
+    return sum + (tx.type === 'credit' ? amount : -amount)
+  }, 0)
+}
+
 async function handleMemberStatus(email) {
   const notConfigured = requireBackend()
   if (notConfigured) return { error: notConfigured }
   if (!email) {
-    return { response: json(200, { irsHold: false, suspended: false, status: 'pending', accountNumber: null, routingNumber: null }) }
+    return {
+      response: json(200, {
+        name: '',
+        email: '',
+        irsHold: false,
+        suspended: false,
+        status: 'pending',
+        accountNumber: null,
+        routingNumber: null,
+        balance: 0,
+      }),
+    }
   }
   const { data, error } = await supabase
     .from('members')
-    .select('irs_hold, suspended, status, account_number, routing_number')
+    .select('name, email, irs_hold, suspended, status, account_number, routing_number')
     .eq('email', email)
     .maybeSingle()
   if (error) return { error: json(500, { error: error.message }) }
+  const balance = await handleMemberBalance(email)
   return {
     response: json(200, {
+      name: data?.name ?? '',
+      email: data?.email ?? email,
       irsHold: Boolean(data?.irs_hold),
       suspended: Boolean(data?.suspended),
       status: data?.status ?? 'pending',
       accountNumber: data?.account_number ?? null,
       routingNumber: data?.routing_number ?? null,
+      balance: balance ?? 0,
     }),
   }
+}
+
+// --- Member transactions (public read for the dashboard) ---------------------
+async function handleMemberTransactions(email) {
+  const notConfigured = requireBackend()
+  if (notConfigured) return { error: notConfigured }
+  if (!email) return { response: json(200, { transactions: [] }) }
+  const { data, error } = await supabase
+    .from('transactions')
+    .select('*')
+    .eq('member_email', email)
+    .order('datetime', { ascending: false })
+  if (error) return { error: json(500, { error: error.message }) }
+  return { response: json(200, { transactions: (data ?? []).map(transactionRow) }) }
 }
 
 // --- Registration / login ---------------------------------------------------
@@ -633,6 +677,11 @@ export default async function handler(request) {
   if (route === 'members/status' && method === 'GET') {
     const email = String(new URL(request.url).searchParams.get('email') ?? '').trim().toLowerCase()
     const result = await handleMemberStatus(email)
+    return result.error ?? result.response
+  }
+  if (route === 'members/transactions' && method === 'GET') {
+    const email = String(new URL(request.url).searchParams.get('email') ?? '').trim().toLowerCase()
+    const result = await handleMemberTransactions(email)
     return result.error ?? result.response
   }
   if (route === 'members/register' && method === 'POST') {

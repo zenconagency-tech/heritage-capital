@@ -6,6 +6,7 @@ import type {
   AddMoneyInput,
   CardRecord,
   ChatMessage,
+  CryptoHolding,
   LoanApplication,
   LoanInput,
   ModalKind,
@@ -24,35 +25,32 @@ import type {
 import { Sidebar, TopBar } from '../components/dashboard/Shell'
 import { ChatPanel, DashboardModals } from '../components/dashboard/Modals'
 import { DashboardView, ViewFooter } from '../components/dashboard/Views'
+import {
+  fetchMemberInvestments,
+  fetchMemberStatus,
+  fetchMemberTransactions,
+} from '../services/contentApi'
+import type { MemberTransaction } from '../services/contentApi'
 
 const makeId = () => Math.random().toString(36).slice(2, 10)
 
 const clock = () => new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
 
-function isoDaysAgo(days: number) {
-  const date = new Date()
-  date.setDate(date.getDate() - days)
-  return date.toISOString()
+function displayNameFromEmail(email: string) {
+  const local = email.split('@')[0]?.trim()
+  if (!local) return 'Member'
+  return local
+    .split(/[._-]+/)
+    .filter(Boolean)
+    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+    .join(' ')
 }
-
-const initialTransactions: Transaction[] = [
-  { id: 't1', name: 'Stripe payout', category: 'Deposit', amount: 18450, type: 'credit', date: isoDaysAgo(0), status: 'completed' },
-  { id: 't2', name: 'AWS', category: 'Software', amount: 1240, type: 'debit', date: isoDaysAgo(1), status: 'completed' },
-  { id: 't3', name: 'Amara Cole', category: 'Zelle', amount: 850, type: 'credit', date: isoDaysAgo(2), status: 'completed' },
-  { id: 't4', name: 'Payroll run', category: 'Payroll', amount: 9600, type: 'debit', date: isoDaysAgo(3), status: 'pending' },
-  { id: 't5', name: 'Northwind Supply', category: 'Vendor', amount: 5120, type: 'debit', date: isoDaysAgo(4), status: 'completed' },
-  { id: 't6', name: 'Treasury interest', category: 'Interest', amount: 328.4, type: 'credit', date: isoDaysAgo(5), status: 'completed' },
-  { id: 't7', name: 'Devon Park', category: 'Zelle', amount: 240, type: 'debit', date: isoDaysAgo(6), status: 'completed' },
-  { id: 't8', name: 'Office lease', category: 'Rent', amount: 7800, type: 'debit', date: isoDaysAgo(8), status: 'completed' },
-  { id: 't9', name: 'Paid social', category: 'Marketing', amount: 2150, type: 'debit', date: isoDaysAgo(10), status: 'completed' },
-  { id: 't10', name: 'Client retainer', category: 'Deposit', amount: 12000, type: 'credit', date: isoDaysAgo(12), status: 'completed' },
-]
 
 const initialCards: CardRecord[] = [
   {
     id: 'card-1',
-    label: 'Remedy Business',
-    holder: 'REMEDY TECHNOLOGIES',
+    label: 'Heritage Business',
+    holder: '',
     number: '4024007194828644',
     expiry: '08/29',
     frozen: false,
@@ -62,7 +60,7 @@ const initialCards: CardRecord[] = [
   {
     id: 'card-2',
     label: 'Operations',
-    holder: 'REMEDY TECHNOLOGIES',
+    holder: '',
     number: '5312449820181122',
     expiry: '03/28',
     frozen: false,
@@ -72,15 +70,12 @@ const initialCards: CardRecord[] = [
 ]
 
 const initialNotifications: NotificationRecord[] = [
-  { id: 'n1', title: 'Deposit received', body: 'A $18,450.00 Stripe payout posted to your account.', time: '2m ago', read: false },
-  { id: 'n2', title: 'Card used', body: 'Your virtual card was used at AWS for $1,240.00.', time: '1h ago', read: false },
-  { id: 'n3', title: 'Zelle payment', body: 'Amara Cole sent you $850.00.', time: 'Yesterday', read: true },
-  { id: 'n4', title: 'Security check', body: 'New sign-in from San Francisco, CA.', time: '2 days ago', read: true },
+  { id: 'n1', title: 'Welcome to Heritage Capital', body: 'Your dashboard is ready. Review your accounts and recent activity.', time: 'Just now', read: false },
+  { id: 'n2', title: 'Security tip', body: 'Turn on two-factor authentication in Settings to protect your account.', time: '1h ago', read: false },
+  { id: 'n3', title: 'Secure sign-in', body: 'Your account is protected with 256-bit encryption and fraud monitoring.', time: 'Yesterday', read: true },
 ]
 
-const initialLoans: LoanApplication[] = [
-  { id: 'l1', amount: 45000, purpose: 'Working capital', term: '24 months', status: 'approved', createdAt: isoDaysAgo(120) },
-]
+const initialLoans: LoanApplication[] = []
 
 const initialChat: ChatMessage[] = [
   { id: 'c1', from: 'agent', text: 'Hi there! Welcome to Heritage Capital. How can I help you today?', time: 'Just now' },
@@ -114,18 +109,15 @@ export function Dashboard() {
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [toast, setToast] = useState<string | null>(null)
 
-  const [fiat, setFiat] = useState(266583)
-  const [btc, setBtc] = useState(0.220385)
-  const [eth, setEth] = useState(1.842)
-  const [btcPrice] = useState(68420.5)
-  const [ethPrice] = useState(3520.4)
+  const [fiat, setFiat] = useState(0)
+  const [holdings, setHoldings] = useState<CryptoHolding[]>([])
 
-  const [displayName, setDisplayName] = useState('Remedy Technologies')
-  const [email, setEmail] = useState(session?.email ?? 'treasury@remedytech.io')
-  const accountNumber = '777316248644'
-  const routingNumber = '021000057'
+  const [displayName, setDisplayName] = useState('')
+  const [email, setEmail] = useState(session?.email ?? '')
+  const [accountNumber, setAccountNumber] = useState('')
+  const [routingNumber, setRoutingNumber] = useState('')
 
-  const [transactions, setTransactions] = useState<Transaction[]>(initialTransactions)
+  const [transactions, setTransactions] = useState<Transaction[]>([])
   const [cards, setCards] = useState<CardRecord[]>(initialCards)
   const [notifications, setNotifications] = useState<NotificationRecord[]>(initialNotifications)
   const [loans, setLoans] = useState<LoanApplication[]>(initialLoans)
@@ -145,6 +137,71 @@ export function Dashboard() {
   }, [locale])
 
   useEffect(() => {
+    const memberEmail = session?.email?.trim().toLowerCase()
+    if (!memberEmail) {
+      setDisplayName('Member')
+      return
+    }
+
+    let active = true
+    Promise.all([
+      fetchMemberStatus(memberEmail),
+      fetchMemberInvestments(memberEmail),
+      fetchMemberTransactions(memberEmail),
+    ]).then(([status, investments, memberTransactions]) => {
+      if (!active) return
+
+      setDisplayName((current) => current || status.name.trim() || displayNameFromEmail(memberEmail))
+      setEmail((current) => (status.email ? status.email : current))
+      setAccountNumber(status.accountNumber ?? '')
+      setRoutingNumber(status.routingNumber ?? '')
+      setFiat(status.balance)
+      setHoldings(
+        investments.map((investment) => {
+          const units = Number(investment.units) || 0
+          const valueUsd = Number(investment.valueUsd) || 0
+          const symbol = investment.symbol?.trim().toUpperCase() || '—'
+          return {
+            id: investment.id,
+            symbol,
+            name: investment.name?.trim() || symbol,
+            units,
+            valueUsd,
+            priceUsd: units > 0 ? valueUsd / units : 0,
+          }
+        }),
+      )
+      setTransactions(
+        memberTransactions.map((transaction: MemberTransaction) => ({
+          id: transaction.id,
+          name: transaction.name,
+          category: transaction.category || 'General',
+          amount: Number(transaction.amount) || 0,
+          type: transaction.type,
+          date: transaction.dateTime,
+          status:
+            transaction.status === 'successful'
+              ? 'completed'
+              : transaction.status === 'failed'
+                ? 'failed'
+                : 'pending',
+        })),
+      )
+    })
+
+    return () => {
+      active = false
+    }
+  }, [session?.email])
+
+  useEffect(() => {
+    if (!displayName) return
+    setCards((current) =>
+      current.map((card) => (card.holder ? card : { ...card, holder: displayName.toUpperCase() })),
+    )
+  }, [displayName])
+
+  useEffect(() => {
     return () => {
       if (toastTimer.current) window.clearTimeout(toastTimer.current)
       replyTimers.current.forEach((timer) => window.clearTimeout(timer))
@@ -162,7 +219,10 @@ export function Dashboard() {
     return (value: number) => formatter.format(value)
   }, [locale])
 
-  const btcAmount = (value: number) => `${value.toFixed(6)} BTC`
+  const cryptoAmount = (value: number, symbol?: string) => {
+    const formatted = value.toLocaleString(locale, { maximumFractionDigits: 6 })
+    return symbol ? `${formatted} ${symbol}` : formatted
+  }
 
   const dateLabel = (iso: string) => new Intl.DateTimeFormat(locale, { month: 'short', day: 'numeric' }).format(new Date(iso))
 
@@ -263,28 +323,49 @@ export function Dashboard() {
     showToast(`${card.label} created`)
   }
 
-  const tradeCrypto = ({ asset, side, amount }: TradeInput) => {
-    const price = asset === 'BTC' ? btcPrice : ethPrice
-    const held = asset === 'BTC' ? btc : eth
+  const tradeCrypto = ({ symbol, side, amount }: TradeInput) => {
+    const holding = holdings.find((item) => item.symbol === symbol)
+    if (!holding) return { ok: false, error: 'That asset is not in your wallet yet.' }
+    if (!Number.isFinite(holding.priceUsd) || holding.priceUsd <= 0) {
+      return { ok: false, error: 'A current price for this asset is not available.' }
+    }
+
     if (side === 'buy') {
       if (amount > fiat) return { ok: false, error: 'Insufficient cash balance' }
+      const units = amount / holding.priceUsd
       setFiat((current) => current - amount)
-      if (asset === 'BTC') setBtc((current) => current + amount / price)
-      else setEth((current) => current + amount / price)
-      addTransaction({ name: `Buy ${asset}`, category: 'Crypto', amount, type: 'debit' })
-      pushNotification('Crypto purchase', `You bought ${asset} for ${money(amount)}.`)
-      showToast(`Bought ${asset} for ${money(amount)}`)
+      setHoldings((current) =>
+        current.map((item) =>
+          item.id === holding.id
+            ? { ...item, units: item.units + units, valueUsd: item.valueUsd + amount }
+            : item,
+        ),
+      )
+      addTransaction({ name: `Buy ${symbol}`, category: 'Crypto', amount, type: 'debit' })
+      pushNotification('Crypto purchase', `You bought ${symbol} for ${money(amount)}.`)
+      showToast(`Bought ${symbol} for ${money(amount)}`)
       return { ok: true }
     }
-    const value = held * price
-    if (amount > value) return { ok: false, error: `You only hold ${money(value)} in ${asset}` }
-    const units = amount / price
-    if (asset === 'BTC') setBtc((current) => Math.max(0, current - units))
-    else setEth((current) => Math.max(0, current - units))
+
+    if (amount > holding.valueUsd) {
+      return { ok: false, error: `You only hold ${money(holding.valueUsd)} in ${symbol}` }
+    }
+    const units = amount / holding.priceUsd
     setFiat((current) => current + amount)
-    addTransaction({ name: `Sell ${asset}`, category: 'Crypto', amount, type: 'credit' })
-    pushNotification('Crypto sale', `You sold ${asset} for ${money(amount)}.`)
-    showToast(`Sold ${asset} for ${money(amount)}`)
+    setHoldings((current) =>
+      current.map((item) =>
+        item.id === holding.id
+          ? {
+              ...item,
+              units: Math.max(0, item.units - units),
+              valueUsd: Math.max(0, item.valueUsd - amount),
+            }
+          : item,
+      ),
+    )
+    addTransaction({ name: `Sell ${symbol}`, category: 'Crypto', amount, type: 'credit' })
+    pushNotification('Crypto sale', `You sold ${symbol} for ${money(amount)}.`)
+    showToast(`Sold ${symbol} for ${money(amount)}`)
     return { ok: true }
   }
 
@@ -300,6 +381,7 @@ export function Dashboard() {
   const saveProfile = ({ name, email: nextEmail }: ProfileInput) => {
     setDisplayName(name)
     setEmail(nextEmail)
+    setCards((current) => current.map((card) => ({ ...card, holder: name.toUpperCase() })))
     showToast('Profile updated')
   }
 
@@ -320,6 +402,7 @@ export function Dashboard() {
     .toUpperCase()
 
   const unread = notifications.filter((item) => !item.read).length
+  const cryptoTotal = holdings.reduce((sum, holding) => sum + holding.valueUsd, 0)
 
   return (
     <DashboardContext.Provider
@@ -327,14 +410,12 @@ export function Dashboard() {
         displayName,
         email,
         initials,
-        accountMasked: `•••• ${accountNumber.slice(-4)}`,
+        accountMasked: accountNumber ? `•••• ${accountNumber.slice(-4)}` : '•••• ————',
         accountNumber,
         routingNumber,
         fiat,
-        btc,
-        eth,
-        btcPrice,
-        ethPrice,
+        holdings,
+        cryptoTotal,
         transactions,
         cards,
         notifications,
@@ -347,7 +428,7 @@ export function Dashboard() {
         modal,
         toast,
         money,
-        btcAmount,
+        cryptoAmount,
         dateLabel,
         navigate,
         openModal,

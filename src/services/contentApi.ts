@@ -90,6 +90,8 @@ export async function fetchMemberInvestments(email: string): Promise<MemberInves
 }
 
 export type MemberStatus = {
+  name: string
+  email: string
   irsHold: boolean
   suspended: boolean
   status: 'pending' | 'approved' | 'rejected'
@@ -99,6 +101,8 @@ export type MemberStatus = {
 }
 
 const emptyMemberStatus: MemberStatus = {
+  name: '',
+  email: '',
   irsHold: false,
   suspended: false,
   status: 'pending',
@@ -117,6 +121,8 @@ export async function fetchMemberStatus(email: string): Promise<MemberStatus> {
     const contentType = response.headers.get('content-type') ?? ''
     if (!contentType.includes('application/json')) return emptyMemberStatus
     const data = (await response.json()) as {
+      name?: string
+      email?: string
       irsHold?: boolean
       suspended?: boolean
       status?: 'pending' | 'approved' | 'rejected'
@@ -125,6 +131,8 @@ export async function fetchMemberStatus(email: string): Promise<MemberStatus> {
       balance?: number
     }
     return {
+      name: typeof data.name === 'string' ? data.name : '',
+      email: typeof data.email === 'string' ? data.email : '',
       irsHold: Boolean(data.irsHold),
       suspended: Boolean(data.suspended),
       status: data.status ?? 'pending',
@@ -134,6 +142,32 @@ export async function fetchMemberStatus(email: string): Promise<MemberStatus> {
     }
   } catch {
     return emptyMemberStatus
+  }
+}
+
+export type MemberTransaction = {
+  id: string
+  name: string
+  dateTime: string
+  type: 'debit' | 'credit'
+  status: 'successful' | 'pending' | 'failed'
+  amount: number
+  category: string
+}
+
+export async function fetchMemberTransactions(email: string): Promise<MemberTransaction[]> {
+  if (!email) return []
+  try {
+    const response = await fetch(`/api/members/transactions?email=${encodeURIComponent(email)}`, {
+      headers: { Accept: 'application/json' },
+    })
+    if (!response.ok) return []
+    const contentType = response.headers.get('content-type') ?? ''
+    if (!contentType.includes('application/json')) return []
+    const data = (await response.json()) as { transactions?: MemberTransaction[] }
+    return Array.isArray(data.transactions) ? data.transactions : []
+  } catch {
+    return []
   }
 }
 

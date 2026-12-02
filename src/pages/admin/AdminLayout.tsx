@@ -1,4 +1,4 @@
-import { ArrowLeftRight, History, LayoutDashboard, LogOut, PiggyBank, TrendingUp, Users, UsersRound } from 'lucide-react'
+import { ArrowLeftRight, Coins, History, LayoutDashboard, LogOut, PiggyBank, Users, UsersRound } from 'lucide-react'
 import { Link, Navigate, NavLink, Outlet } from 'react-router-dom'
 import { Logo } from '../../components/Logo'
 import { useAdminAuth } from '../../context/adminStore'
@@ -9,7 +9,7 @@ const navItems = [
   { to: '/admin/content', label: 'Content', icon: ArrowLeftRight, end: false },
   { to: '/admin/rates', label: 'Rates', icon: PiggyBank, end: false },
   { to: '/admin/products', label: 'Products', icon: UsersRound, end: false },
-  { to: '/admin/invest', label: 'Invest', icon: TrendingUp, end: false },
+  { to: '/admin/invest', label: 'Crypto wallet', icon: Coins, end: false },
   { to: '/admin/transactions', label: 'Transactions', icon: History, end: false },
   { to: '/admin/members', label: 'Members', icon: Users, end: false },
 ]

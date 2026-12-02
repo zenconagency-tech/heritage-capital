@@ -113,15 +113,16 @@ export function AdminInvestments() {
     <div>
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <p className="eyebrow">Invest</p>
-          <h1 className="mt-2 text-3xl font-semibold text-brand-950">Member investments</h1>
+          <p className="eyebrow">Wallets</p>
+          <h1 className="mt-2 text-3xl font-semibold text-brand-950">Crypto wallets</h1>
           <p className="mt-2 max-w-2xl text-sm leading-7 text-brand-600">
-            Add, edit, or remove the holdings attached to each member account.
+            Add, edit, or remove the crypto assets attached to each member wallet. Values update the
+            member dashboard immediately.
           </p>
         </div>
         <AdminButton onClick={() => openEditor()}>
           <Plus className="size-4" aria-hidden="true" />
-          Add investment
+          Add crypto asset
         </AdminButton>
       </div>
 
@@ -139,7 +140,7 @@ export function AdminInvestments() {
             <thead className="bg-brand-50 text-xs font-semibold uppercase tracking-[0.14em] text-brand-600">
               <tr>
                 <Th>Member</Th>
-                <Th>Symbol</Th>
+                <Th>Asset</Th>
                 <Th>Name</Th>
                 <Th>Units</Th>
                 <Th>Value</Th>
@@ -171,7 +172,7 @@ export function AdminInvestments() {
               {investments.length === 0 && (
                 <tr>
                   <td colSpan={6} className="px-6 py-8 text-center text-brand-500">
-                    No investments yet.
+                    No crypto assets yet.
                   </td>
                 </tr>
               )}
@@ -180,7 +181,7 @@ export function AdminInvestments() {
         )}
       </div>
 
-      <Modal open={form !== null} title={form?.id ? 'Edit investment' : 'Add investment'} onClose={() => setForm(null)}>
+      <Modal open={form !== null} title={form?.id ? 'Edit crypto asset' : 'Add crypto asset'} onClose={() => setForm(null)}>
         {form && (
           <div className="grid gap-5">
             <Field label="Member email">
@@ -198,19 +199,25 @@ export function AdminInvestments() {
               </datalist>
             </Field>
             <div className="grid grid-cols-2 gap-4">
-              <Field label="Symbol">
+              <Field label="Asset symbol">
                 <input
                   className="input-field"
+                  list="crypto-symbols"
                   value={form.symbol}
-                  placeholder="AAPL"
-                  onChange={(e) => setForm({ ...form, symbol: e.target.value })}
+                  placeholder="BTC"
+                  onChange={(e) => setForm({ ...form, symbol: e.target.value.toUpperCase() })}
                 />
+                <datalist id="crypto-symbols">
+                  {['BTC', 'ETH', 'SOL', 'USDT', 'USDC', 'XRP', 'ADA', 'DOGE', 'BNB', 'LTC', 'LINK', 'DOT', 'AVAX', 'MATIC'].map((symbol) => (
+                    <option key={symbol} value={symbol} />
+                  ))}
+                </datalist>
               </Field>
               <Field label="Name">
                 <input
                   className="input-field"
                   value={form.name}
-                  placeholder="Apple Inc."
+                  placeholder="Bitcoin"
                   onChange={(e) => setForm({ ...form, name: e.target.value })}
                 />
               </Field>
@@ -238,7 +245,7 @@ export function AdminInvestments() {
               </Field>
             </div>
             <AdminButton onClick={() => void save()} disabled={saving}>
-              {saving ? 'Saving…' : 'Save investment'}
+              {saving ? 'Saving…' : 'Save crypto asset'}
             </AdminButton>
           </div>
         )}

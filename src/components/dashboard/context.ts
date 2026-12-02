@@ -64,6 +64,15 @@ export type LoanApplication = {
   createdAt: string
 }
 
+export type CryptoHolding = {
+  id: string
+  symbol: string
+  name: string
+  units: number
+  valueUsd: number
+  priceUsd: number
+}
+
 export type ChatMessage = {
   id: string
   from: 'user' | 'agent'
@@ -91,7 +100,7 @@ export type ZelleInput = { recipient: string; amount: number; memo: string }
 export type TransferInput = { to: string; amount: number; memo: string; method: string }
 export type PayBillInput = { payee: string; amount: number; category: string; memo: string }
 export type RequestInput = { from: string; amount: number; note: string }
-export type TradeInput = { asset: 'BTC' | 'ETH'; side: 'buy' | 'sell'; amount: number }
+export type TradeInput = { symbol: string; side: 'buy' | 'sell'; amount: number }
 export type LoanInput = { amount: number; purpose: string; term: string }
 export type ProfileInput = { name: string; email: string }
 
@@ -104,10 +113,8 @@ export type DashboardContextValue = {
   routingNumber: string
 
   fiat: number
-  btc: number
-  eth: number
-  btcPrice: number
-  ethPrice: number
+  holdings: CryptoHolding[]
+  cryptoTotal: number
 
   transactions: Transaction[]
   cards: CardRecord[]
@@ -123,7 +130,7 @@ export type DashboardContextValue = {
   toast: string | null
 
   money: (value: number) => string
-  btcAmount: (value: number) => string
+  cryptoAmount: (value: number, symbol?: string) => string
   dateLabel: (iso: string) => string
 
   navigate: (view: ViewKey) => void

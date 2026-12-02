@@ -1,4 +1,4 @@
-import { ArrowLeftRight, History, PiggyBank, TrendingUp, Users, UsersRound } from 'lucide-react'
+import { ArrowLeftRight, Coins, History, PiggyBank, Users, UsersRound } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { useAdminAuth } from '../../context/adminStore'
 import { adminEnabled } from '../../services/adminApi'
@@ -7,7 +7,7 @@ const sections = [
   { to: '/admin/content', title: 'Site content', description: 'Phone, email, address, hours, and routing details.', icon: ArrowLeftRight },
   { to: '/admin/rates', title: 'Rates', description: 'Featured rate cards and the full rate table.', icon: PiggyBank },
   { to: '/admin/products', title: 'Products', description: 'Services and account, loan, and wealth products.', icon: UsersRound },
-  { to: '/admin/invest', title: 'Investments', description: 'Holdings attached to each member account.', icon: TrendingUp },
+  { to: '/admin/invest', title: 'Crypto wallet', description: 'Crypto assets attached to each member wallet.', icon: Coins },
   { to: '/admin/transactions', title: 'Transactions', description: 'Each member\'s transaction history.', icon: History },
   { to: '/admin/members', title: 'Members', description: 'Member accounts created from the sign-in flow.', icon: Users },
 ]

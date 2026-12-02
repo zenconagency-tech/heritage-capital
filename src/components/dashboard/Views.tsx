@@ -5,10 +5,10 @@ import {
   ArrowLeftRight,
   ArrowUpRight,
   Banknote,
-  Bitcoin,
   Building2,
   CheckCircle2,
   ChevronDown,
+  Coins,
   CreditCard,
   Globe2,
   HandCoins,
@@ -24,10 +24,11 @@ import {
   Snowflake,
   Sparkles,
   TrendingUp,
+  Wallet,
 } from 'lucide-react'
 import { useDashboard } from './context'
 import type { CardRecord, LoanApplication } from './context'
-import { cn, ProgressBar, Sparkline, ZelleMark } from './ui'
+import { cn, ProgressBar, ZelleMark } from './ui'
 import { DashboardHome, VirtualCard } from './Main'
 
 const inputClass =
@@ -208,7 +209,7 @@ export function TransfersView() {
 }
 
 export function ZelleView() {
-  const { openModal, transactions, money, dateLabel } = useDashboard()
+  const { openModal, transactions, money, dateLabel, email } = useDashboard()
   const zelleTransactions = transactions.filter((transaction) => transaction.category === 'Zelle')
 
   return (
@@ -232,7 +233,7 @@ export function ZelleView() {
           </div>
           <div className="grid w-full max-w-xs gap-2 rounded-2xl bg-white/10 p-4 backdrop-blur-sm">
             <p className="text-[11px] font-semibold uppercase tracking-wide text-purple-100/80">Enrolled contact</p>
-            <p className="text-sm font-semibold">treasury@remedytech.io</p>
+            <p className="truncate text-sm font-semibold">{email || 'Add an email in Settings'}</p>
             <p className="flex items-center gap-1.5 text-[11px] text-emerald-300">
               <CheckCircle2 className="size-3.5" aria-hidden="true" /> Verified for Zelle
             </p>
@@ -437,30 +438,49 @@ export function CardsView() {
   )
 }
 
+const cryptoTints: Record<string, string> = {
+  BTC: 'from-[#f7931a] to-[#c26a00]',
+  ETH: 'from-[#627eea] to-[#3949ab]',
+  SOL: 'from-[#9945ff] to-[#14f195]',
+  USDT: 'from-[#26a17b] to-[#1a7a5c]',
+  USDC: 'from-[#2775ca] to-[#1a4f8a]',
+  XRP: 'from-[#23292f] to-[#4a535c]',
+  ADA: 'from-[#0033ad] to-[#001f66]',
+  DOGE: 'from-[#c2a633] to-[#8a7422]',
+  BNB: 'from-[#f3ba2f] to-[#b78b1f]',
+  LTC: 'from-[#a6a9aa] to-[#6d7071]',
+}
+
+function tintFor(symbol: string) {
+  return cryptoTints[symbol] ?? 'from-brand-700 to-brand-950'
+}
+
 export function CryptoView() {
-  const { btc, eth, btcPrice, ethPrice, btcAmount, money, tradeCrypto, fiat } = useDashboard()
-  const [asset, setAsset] = useState<'BTC' | 'ETH'>('BTC')
+  const { holdings, cryptoTotal, cryptoAmount, money, tradeCrypto, fiat } = useDashboard()
+  const [symbol, setSymbol] = useState('')
   const [side, setSide] = useState<'buy' | 'sell'>('buy')
   const [amount, setAmount] = useState('')
   const [error, setError] = useState('')
 
-  const holdings = [
-    { symbol: 'BTC' as const, name: 'Bitcoin', units: btc, price: btcPrice, tint: 'from-[#f7931a] to-[#c26a00]' },
-    { symbol: 'ETH' as const, name: 'Ethereum', units: eth, price: ethPrice, tint: 'from-[#627eea] to-[#3949ab]' },
-  ]
-
-  const cryptoTotal = btc * btcPrice + eth * ethPrice
-  const selected = holdings.find((holding) => holding.symbol === asset) ?? holdings[0]
-  const selectedValue = selected.units * selected.price
+  const activeSymbol = holdings.some((holding) => holding.symbol === symbol)
+    ? symbol
+    : holdings[0]?.symbol ?? ''
+  const selected = holdings.find((holding) => holding.symbol === activeSymbol) ?? null
+  const selectedValue = selected?.valueUsd ?? 0
+  const walletSymbols = holdings.slice(0, 4).map((holding) => holding.symbol)
 
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
+    if (!selected) {
+      setError('No crypto assets are available to trade yet.')
+      return
+    }
     const value = Number(amount)
     if (!amount.trim() || !Number.isFinite(value) || value <= 0) {
       setError('Enter an amount greater than $0')
       return
     }
-    const result = tradeCrypto({ asset, side, amount: value })
+    const result = tradeCrypto({ symbol: selected.symbol, side, amount: value })
     if (!result.ok) {
       setError(result.error ?? 'Trade could not be completed')
       return
@@ -473,14 +493,20 @@ export function CryptoView() {
     <div className="space-y-6">
       <div className="grid gap-4 sm:grid-cols-3">
         <div className="rounded-2xl border border-slate-200/80 bg-white p-5 dark:border-white/10 dark:bg-[#0f1729]">
-          <p className="text-xs font-medium text-slate-500 dark:text-slate-400">Crypto portfolio</p>
+          <p className="text-xs font-medium text-slate-500 dark:text-slate-400">Crypto wallet</p>
           <p className="mt-1 text-2xl font-semibold text-slate-900 dark:text-white">{money(cryptoTotal)}</p>
-          <Sparkline data={[20, 28, 24, 34, 30, 44, 40, 52, 60]} stroke="#b98f34" fill="rgba(185,143,52,0.16)" className="mt-3 h-10 w-full" />
+          <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">
+            {holdings.length} {holdings.length === 1 ? 'asset' : 'assets'} · Multi-asset custody
+          </p>
         </div>
         <div className="rounded-2xl border border-slate-200/80 bg-white p-5 dark:border-white/10 dark:bg-[#0f1729]">
-          <p className="text-xs font-medium text-slate-500 dark:text-slate-400">BTC holdings</p>
-          <p className="mt-1 text-2xl font-semibold text-slate-900 dark:text-white">{btcAmount(btc)}</p>
-          <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">{money(btc * btcPrice)}</p>
+          <p className="text-xs font-medium text-slate-500 dark:text-slate-400">Wallet assets</p>
+          <p className="mt-1 text-2xl font-semibold text-slate-900 dark:text-white">
+            {walletSymbols.length > 0 ? walletSymbols.join(' · ') : '—'}
+          </p>
+          <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">
+            {holdings.length > walletSymbols.length ? `+${holdings.length - walletSymbols.length} more` : 'Managed by your advisor'}
+          </p>
         </div>
         <div className="rounded-2xl border border-slate-200/80 bg-white p-5 dark:border-white/10 dark:bg-[#0f1729]">
           <p className="text-xs font-medium text-slate-500 dark:text-slate-400">Cash available</p>
@@ -490,103 +516,122 @@ export function CryptoView() {
       </div>
 
       <div className="grid gap-6 lg:grid-cols-[1.4fr_1fr]">
-        <Panel title="Your holdings" subtitle="Values update with market prices">
-          <ul className="mt-4 space-y-3">
-            {holdings.map((holding) => (
-              <li key={holding.symbol} className="flex items-center gap-3 rounded-xl border border-slate-200 px-4 py-3 dark:border-white/10">
-                <span className={cn('grid size-10 place-items-center rounded-full bg-gradient-to-br text-sm font-bold text-white', holding.tint)}>
-                  {holding.symbol.slice(0, 1)}
-                </span>
-                <div className="min-w-0 flex-1">
-                  <p className="text-sm font-semibold text-slate-900 dark:text-white">{holding.name}</p>
-                  <p className="text-[11px] text-slate-500 dark:text-slate-400">{holding.units.toFixed(holding.symbol === 'BTC' ? 6 : 4)} {holding.symbol} · {money(holding.price)}</p>
-                </div>
-                <p className="text-sm font-semibold text-slate-900 dark:text-white">{money(holding.units * holding.price)}</p>
-              </li>
-            ))}
-          </ul>
+        <Panel title="Your holdings" subtitle="Every crypto asset attached to your wallet">
+          {holdings.length === 0 ? (
+            <div className="mt-6 flex flex-col items-center gap-2 text-center">
+              <span className="grid size-12 place-items-center rounded-full bg-slate-100 text-slate-400 dark:bg-white/10">
+                <Wallet className="size-6" aria-hidden="true" />
+              </span>
+              <p className="text-sm font-semibold text-slate-600 dark:text-slate-300">No crypto assets yet</p>
+              <p className="text-xs text-slate-400">Your advisor can add assets to your wallet from the admin panel.</p>
+            </div>
+          ) : (
+            <ul className="mt-4 space-y-3">
+              {holdings.map((holding) => (
+                <li key={holding.id} className="flex items-center gap-3 rounded-xl border border-slate-200 px-4 py-3 dark:border-white/10">
+                  <span className={cn('grid size-10 place-items-center rounded-full bg-gradient-to-br text-sm font-bold text-white', tintFor(holding.symbol))}>
+                    {holding.symbol.slice(0, 1)}
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-sm font-semibold text-slate-900 dark:text-white">{holding.name}</p>
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                      {cryptoAmount(holding.units, holding.symbol)}
+                      {holding.priceUsd > 0 ? ` · ${money(holding.priceUsd)} / ${holding.symbol}` : ''}
+                    </p>
+                  </div>
+                  <p className="text-sm font-semibold text-slate-900 dark:text-white">{money(holding.valueUsd)}</p>
+                </li>
+              ))}
+            </ul>
+          )}
 
           <div className="mt-4 flex items-center gap-2 rounded-xl bg-gold-50 px-3.5 py-3 text-xs text-gold-800 dark:bg-gold-400/10 dark:text-gold-200">
             <TrendingUp className="size-4 shrink-0" aria-hidden="true" />
-            Markets are indicative and refresh with your dashboard session.
+            Wallet values are managed by your Heritage advisor and update with your session.
           </div>
         </Panel>
 
         <Panel title="Buy & sell" subtitle="Trade crypto with your cash balance">
-          <form onSubmit={submit} className="mt-4 space-y-3">
-            <div className="grid grid-cols-2 gap-2">
-              {holdings.map((holding) => (
-                <button
-                  key={holding.symbol}
-                  type="button"
-                  onClick={() => {
-                    setAsset(holding.symbol)
+          {holdings.length === 0 ? (
+            <p className="mt-6 text-sm text-slate-500 dark:text-slate-400">
+              There are no crypto assets to trade yet. Ask your advisor to add assets to your wallet.
+            </p>
+          ) : (
+            <form onSubmit={submit} className="mt-4 space-y-3">
+              <div className="grid grid-cols-2 gap-2">
+                {holdings.map((holding) => (
+                  <button
+                    key={holding.id}
+                    type="button"
+                    onClick={() => {
+                      setSymbol(holding.symbol)
+                      setError('')
+                    }}
+                    className={cn(
+                      'rounded-xl border px-3 py-2.5 text-sm font-semibold transition',
+                      activeSymbol === holding.symbol
+                        ? 'border-brand-500 bg-brand-50 text-brand-700 dark:border-brand-400 dark:bg-brand-500/15 dark:text-brand-200'
+                        : 'border-slate-200 text-slate-600 hover:bg-slate-50 dark:border-white/10 dark:text-slate-300 dark:hover:bg-white/5',
+                    )}
+                  >
+                    {holding.symbol}
+                  </button>
+                ))}
+              </div>
+
+              <div className="grid grid-cols-2 gap-2">
+                {(['buy', 'sell'] as const).map((option) => (
+                  <button
+                    key={option}
+                    type="button"
+                    onClick={() => {
+                      setSide(option)
+                      setError('')
+                    }}
+                    className={cn(
+                      'rounded-xl px-3 py-2.5 text-sm font-semibold capitalize transition',
+                      side === option
+                        ? option === 'buy'
+                          ? 'bg-emerald-500 text-white'
+                          : 'bg-rose-500 text-white'
+                        : 'bg-slate-100 text-slate-600 dark:bg-white/10 dark:text-slate-300',
+                    )}
+                  >
+                    {option}
+                  </button>
+                ))}
+              </div>
+
+              <label className="block">
+                <span className="text-sm font-semibold text-slate-700 dark:text-slate-200">Amount (USD)</span>
+                <input
+                  type="number"
+                  inputMode="decimal"
+                  value={amount}
+                  onChange={(event) => {
+                    setAmount(event.target.value)
                     setError('')
                   }}
-                  className={cn(
-                    'rounded-xl border px-3 py-2.5 text-sm font-semibold transition',
-                    asset === holding.symbol
-                      ? 'border-brand-500 bg-brand-50 text-brand-700 dark:border-brand-400 dark:bg-brand-500/15 dark:text-brand-200'
-                      : 'border-slate-200 text-slate-600 hover:bg-slate-50 dark:border-white/10 dark:text-slate-300 dark:hover:bg-white/5',
-                  )}
-                >
-                  {holding.name}
-                </button>
-              ))}
-            </div>
+                  placeholder="0.00"
+                  className={inputClass}
+                />
+              </label>
 
-            <div className="grid grid-cols-2 gap-2">
-              {(['buy', 'sell'] as const).map((option) => (
-                <button
-                  key={option}
-                  type="button"
-                  onClick={() => {
-                    setSide(option)
-                    setError('')
-                  }}
-                  className={cn(
-                    'rounded-xl px-3 py-2.5 text-sm font-semibold capitalize transition',
-                    side === option
-                      ? option === 'buy'
-                        ? 'bg-emerald-500 text-white'
-                        : 'bg-rose-500 text-white'
-                      : 'bg-slate-100 text-slate-600 dark:bg-white/10 dark:text-slate-300',
-                  )}
-                >
-                  {option}
-                </button>
-              ))}
-            </div>
+              <div className="rounded-xl bg-slate-50 px-3.5 py-3 text-xs text-slate-500 dark:bg-white/5 dark:text-slate-400">
+                You hold {money(selectedValue)} in {selected?.name}. {side === 'buy' ? 'Buys use your cash balance.' : 'Proceeds settle to cash.'}
+              </div>
 
-            <label className="block">
-              <span className="text-sm font-semibold text-slate-700 dark:text-slate-200">Amount (USD)</span>
-              <input
-                type="number"
-                inputMode="decimal"
-                value={amount}
-                onChange={(event) => {
-                  setAmount(event.target.value)
-                  setError('')
-                }}
-                placeholder="0.00"
-                className={inputClass}
-              />
-            </label>
+              {error && <p className="text-xs font-medium text-rose-500">{error}</p>}
 
-            <div className="rounded-xl bg-slate-50 px-3.5 py-3 text-xs text-slate-500 dark:bg-white/5 dark:text-slate-400">
-              You hold {money(selectedValue)} in {selected.name}. {side === 'buy' ? 'Buys use your cash balance.' : 'Proceeds settle to cash.'}
-            </div>
-
-            {error && <p className="text-xs font-medium text-rose-500">{error}</p>}
-
-            <button
-              type="submit"
-              className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-slate-900 px-5 py-3 text-sm font-semibold text-white transition hover:bg-slate-800 dark:bg-white dark:text-slate-900 dark:hover:bg-slate-200"
-            >
-              <Bitcoin className="size-4" aria-hidden="true" />
-              {side === 'buy' ? 'Buy' : 'Sell'} {selected.symbol}
-            </button>
-          </form>
+              <button
+                type="submit"
+                className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-slate-900 px-5 py-3 text-sm font-semibold text-white transition hover:bg-slate-800 dark:bg-white dark:text-slate-900 dark:hover:bg-slate-200"
+              >
+                <Coins className="size-4" aria-hidden="true" />
+                {side === 'buy' ? 'Buy' : 'Sell'} {selected?.symbol}
+              </button>
+            </form>
+          )}
         </Panel>
       </div>
     </div>
