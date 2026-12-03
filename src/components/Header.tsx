@@ -28,7 +28,7 @@ export function Header() {
 
   return (
     <header className="sticky top-0 z-50">
-      <div className="bg-brand-950 text-brand-100">
+      <div className="border-b border-white/10 bg-brand-950/90 text-brand-100 backdrop-blur-xl">
         <div className="container-page flex h-9 items-center justify-between gap-3 text-[11px] sm:text-xs">
           <span className="hidden sm:inline">{t('header.tagline')}</span>
           <div className="flex items-center gap-3 sm:ml-auto">
@@ -44,7 +44,7 @@ export function Header() {
         </div>
       </div>
 
-      <div className="border-b border-brand-100 bg-white/95 backdrop-blur">
+      <div className="border-b border-white/60 bg-white/70 shadow-[0_18px_60px_-42px_rgba(10,27,40,0.55)] backdrop-blur-2xl backdrop-saturate-150">
         <div className="container-page flex h-[72px] items-center justify-between gap-6">
           <Logo onClick={closeMenu} />
 
@@ -111,7 +111,7 @@ export function Header() {
         {menuOpen && (
           <nav
             id="mobile-navigation"
-            className="border-t border-brand-100 bg-white lg:hidden"
+            className="border-t border-white/60 bg-white/90 backdrop-blur-2xl backdrop-saturate-150 lg:hidden"
             aria-label="Mobile navigation"
           >
             <div className="container-page grid gap-1 py-4">

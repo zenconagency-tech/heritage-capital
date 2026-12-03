@@ -130,7 +130,37 @@ export function Home() {
 
   return (
     <>
-      <section className="hero-grid relative overflow-hidden bg-brand-950 text-white">
+      <section className="relative overflow-hidden bg-brand-950 text-white">
+        <picture className="pointer-events-none absolute inset-0 block" aria-hidden="true">
+          <source
+            type="image/avif"
+            srcSet="/images/hero-heritage-640.avif 640w, /images/hero-heritage-960.avif 960w, /images/hero-heritage-1342.avif 1342w"
+            sizes="100vw"
+          />
+          <source
+            type="image/webp"
+            srcSet="/images/hero-heritage-640.webp 640w, /images/hero-heritage-960.webp 960w, /images/hero-heritage-1342.webp 1342w"
+            sizes="100vw"
+          />
+          <img
+            src="/images/hero-heritage-960.webp"
+            alt=""
+            width={1342}
+            height={1006}
+            fetchPriority="high"
+            decoding="async"
+            className="h-full w-full object-cover object-center opacity-90 contrast-[1.08] brightness-[1.03] saturate-[1.06]"
+          />
+        </picture>
+        <div
+          className="pointer-events-none absolute inset-0 bg-gradient-to-r from-brand-950 via-brand-950/65 to-brand-950/5"
+          aria-hidden="true"
+        />
+        <div
+          className="pointer-events-none absolute inset-0 bg-gradient-to-t from-brand-950 via-brand-950/5 to-brand-950/15"
+          aria-hidden="true"
+        />
+        <div className="hero-grid pointer-events-none absolute inset-0 opacity-70" aria-hidden="true" />
         <div className="container-page relative grid gap-16 py-20 lg:grid-cols-[1.05fr_0.95fr] lg:items-center lg:py-28">
           <div>
             <span className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-4 py-2 text-xs font-semibold uppercase tracking-[0.16em] text-gold-200">
@@ -258,23 +288,50 @@ export function Home() {
               {t('actions.getStarted')}
             </Button>
           </div>
-          <div className="flex flex-col justify-center bg-gold-50 p-10 sm:p-12">
-            <p className="font-display text-6xl font-semibold text-brand-950">08</p>
-            <p className="mt-2 text-sm font-semibold uppercase tracking-[0.18em] text-brand-600">
-              Minutes to open
-            </p>
-            <p className="mt-6 max-w-md text-base leading-7 text-brand-700">
-              Our application asks only for what we need, then shows you exactly what happens next.
-              No mystery steps and no pressure to buy more than you need.
-            </p>
-            <div className="mt-10 grid grid-cols-2 gap-4">
-              <div className="rounded-2xl bg-white p-5 shadow-card">
-                <p className="font-display text-2xl font-semibold text-brand-950">$0</p>
-                <p className="mt-1 text-xs text-brand-600">Monthly maintenance</p>
-              </div>
-              <div className="rounded-2xl bg-white p-5 shadow-card">
-                <p className="font-display text-2xl font-semibold text-brand-950">24/7</p>
-                <p className="mt-1 text-xs text-brand-600">Digital access</p>
+          <div className="relative flex min-h-[480px] flex-col justify-end overflow-hidden bg-brand-950 p-10 text-white sm:p-12">
+            <picture className="pointer-events-none absolute inset-0 block" aria-hidden="true">
+              <source
+                type="image/avif"
+                srcSet="/images/editorial-heritage-480.avif 480w, /images/editorial-heritage-720.avif 720w, /images/editorial-heritage-1080.avif 1080w"
+                sizes="(min-width: 1024px) 50vw, 100vw"
+              />
+              <source
+                type="image/webp"
+                srcSet="/images/editorial-heritage-480.webp 480w, /images/editorial-heritage-720.webp 720w, /images/editorial-heritage-1080.webp 1080w"
+                sizes="(min-width: 1024px) 50vw, 100vw"
+              />
+              <img
+                src="/images/editorial-heritage-720.webp"
+                alt=""
+                width={1080}
+                height={1350}
+                loading="lazy"
+                decoding="async"
+                className="absolute inset-0 h-full w-full object-cover object-center"
+              />
+            </picture>
+            <div
+              className="pointer-events-none absolute inset-0 bg-gradient-to-t from-brand-950 via-brand-950/55 to-brand-950/10"
+              aria-hidden="true"
+            />
+            <div className="relative">
+              <p className="font-display text-6xl font-semibold text-white">08</p>
+              <p className="mt-2 text-sm font-semibold uppercase tracking-[0.18em] text-gold-200">
+                Minutes to open
+              </p>
+              <p className="mt-6 max-w-md text-base leading-7 text-brand-100">
+                Our application asks only for what we need, then shows you exactly what happens next.
+                No mystery steps and no pressure to buy more than you need.
+              </p>
+              <div className="mt-10 grid grid-cols-2 gap-4">
+                <div className="rounded-2xl border border-white/20 bg-white/10 p-5 backdrop-blur-md">
+                  <p className="font-display text-2xl font-semibold text-white">$0</p>
+                  <p className="mt-1 text-xs text-brand-100">Monthly maintenance</p>
+                </div>
+                <div className="rounded-2xl border border-white/20 bg-white/10 p-5 backdrop-blur-md">
+                  <p className="font-display text-2xl font-semibold text-white">24/7</p>
+                  <p className="mt-1 text-xs text-brand-100">Digital access</p>
+                </div>
               </div>
             </div>
           </div>
