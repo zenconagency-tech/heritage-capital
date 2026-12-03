@@ -454,11 +454,11 @@ export function Dashboard() {
         sendChat,
       }}
     >
-      <div className="min-h-screen bg-sand-50 text-slate-900 transition-colors dark:bg-[#070e1a] dark:text-slate-100">
+      <div className="min-h-screen bg-sand-50 text-brand-950 transition-colors dark:bg-[#070e1a] dark:text-brand-50">
         <Sidebar open={sidebarOpen} onClose={() => setSidebarOpen(false)} />
         <div className="lg:pl-[278px]">
           <TopBar onOpenMenu={() => setSidebarOpen(true)} />
-          <main className="mx-auto w-full max-w-[1500px] px-4 py-6 pb-24 sm:px-6 lg:px-8">
+          <main className="mx-auto w-full max-w-[1500px] px-4 py-7 pb-24 sm:px-6 lg:px-8">
             <div key={activeView} className="animate-rise">
               <DashboardView />
             </div>
@@ -470,8 +470,8 @@ export function Dashboard() {
         <ChatPanel />
 
         {toast && (
-          <div className="fixed bottom-6 left-1/2 z-[100] flex -translate-x-1/2 items-center gap-2 rounded-full bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white shadow-2xl animate-rise dark:bg-white dark:text-slate-900">
-            <CheckCircle2 className="size-4 text-emerald-400 dark:text-emerald-600" aria-hidden="true" />
+          <div className="fixed bottom-6 left-1/2 z-[100] flex -translate-x-1/2 items-center gap-2 rounded-full bg-brand-950 px-4 py-2.5 text-sm font-semibold text-white shadow-2xl animate-rise dark:bg-white dark:text-brand-950">
+            <CheckCircle2 className="size-4 text-gold-300 dark:text-gold-600" aria-hidden="true" />
             {toast}
           </div>
         )}

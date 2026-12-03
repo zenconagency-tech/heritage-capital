@@ -27,9 +27,9 @@ export function RecentTransactions() {
   const { transactions, money, dateLabel, navigate } = useDashboard()
 
   return (
-    <section className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_18px_50px_-34px_rgba(10,27,40,0.4)] dark:border-white/10 dark:bg-[#0f1729]">
+    <section className="rounded-3xl border border-brand-100/80 bg-white/80 p-6 shadow-card backdrop-blur dark:border-white/10 dark:bg-white/[0.04]">
       <div className="flex items-center justify-between">
-        <h2 className="text-sm font-semibold text-slate-900 dark:text-white">Recent Transactions</h2>
+        <h2 className="font-display text-xl font-semibold text-brand-950 dark:text-white">Recent activity</h2>
         <button
           type="button"
           onClick={() => navigate('transfers')}
@@ -43,11 +43,11 @@ export function RecentTransactions() {
         {transactions.slice(0, 6).map((transaction) => {
           const credit = transaction.type === 'credit'
           return (
-            <li key={transaction.id} className="flex items-center gap-3 rounded-xl px-1 py-2.5">
+            <li key={transaction.id} className="flex items-center gap-3 rounded-xl px-1 py-2.5 transition hover:bg-brand-50/60 dark:hover:bg-white/5">
               <TransactionIcon transaction={transaction} />
               <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-semibold text-slate-900 dark:text-white">{transaction.name}</p>
-                <p className="text-xs text-slate-500 dark:text-slate-400">
+                <p className="truncate text-sm font-semibold text-brand-950 dark:text-white">{transaction.name}</p>
+                <p className="text-xs text-brand-400 dark:text-slate-400">
                   {transaction.category} · {dateLabel(transaction.date)}
                 </p>
               </div>
@@ -55,7 +55,7 @@ export function RecentTransactions() {
                 <p
                   className={cn(
                     'text-sm font-semibold',
-                    credit ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-900 dark:text-white',
+                    credit ? 'text-emerald-600 dark:text-emerald-400' : 'text-brand-950 dark:text-white',
                   )}
                 >
                   {credit ? '+' : '−'}
@@ -87,18 +87,18 @@ export function AccountStatistics() {
   const used = Math.min(100, (dailyVolume / limit) * 100)
 
   return (
-    <section className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_18px_50px_-34px_rgba(10,27,40,0.4)] dark:border-white/10 dark:bg-[#0f1729]">
-      <h2 className="text-sm font-semibold text-slate-900 dark:text-white">Account Statistics</h2>
+    <section className="rounded-3xl border border-brand-100/80 bg-white/80 p-6 shadow-card backdrop-blur dark:border-white/10 dark:bg-white/[0.04]">
+      <h2 className="font-display text-xl font-semibold text-brand-950 dark:text-white">Account statistics</h2>
 
       <div className="mt-4 space-y-4">
         <div>
           <div className="flex items-center justify-between text-xs">
-            <span className="font-medium text-slate-500 dark:text-slate-400">Transaction limit</span>
-            <span className="font-semibold text-slate-900 dark:text-white">
+            <span className="font-medium text-brand-500 dark:text-slate-400">Transaction limit</span>
+            <span className="font-semibold text-brand-950 dark:text-white">
               {money(dailyVolume)} / {money(limit)}
             </span>
           </div>
-          <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-white/10">
+          <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-brand-50 dark:bg-white/10">
             <div
               className="h-full rounded-full bg-gradient-to-r from-gold-300 to-gold-500 transition-all duration-500"
               style={{ width: `${used}%` }}
@@ -106,14 +106,14 @@ export function AccountStatistics() {
           </div>
         </div>
 
-        <div className="flex items-center justify-between rounded-xl bg-slate-50 px-3.5 py-3 dark:bg-white/5">
-          <span className="text-xs font-medium text-slate-500 dark:text-slate-400">Pending transactions</span>
-          <span className="text-sm font-semibold text-slate-900 dark:text-white">{pending}</span>
+        <div className="flex items-center justify-between rounded-xl bg-sand-50 px-3.5 py-3 dark:bg-white/5">
+          <span className="text-xs font-medium text-brand-500 dark:text-slate-400">Pending transactions</span>
+          <span className="text-sm font-semibold text-brand-950 dark:text-white">{pending}</span>
         </div>
 
-        <div className="flex items-center justify-between rounded-xl bg-slate-50 px-3.5 py-3 dark:bg-white/5">
-          <span className="text-xs font-medium text-slate-500 dark:text-slate-400">Total volume</span>
-          <span className="text-sm font-semibold text-slate-900 dark:text-white">{money(totalVolume)}</span>
+        <div className="flex items-center justify-between rounded-xl bg-sand-50 px-3.5 py-3 dark:bg-white/5">
+          <span className="text-xs font-medium text-brand-500 dark:text-slate-400">Total volume</span>
+          <span className="text-sm font-semibold text-brand-950 dark:text-white">{money(totalVolume)}</span>
         </div>
       </div>
     </section>

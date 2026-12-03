@@ -79,7 +79,7 @@ export function Donut({
           r={radius}
           fill="none"
           strokeWidth={thickness}
-          className="stroke-slate-100 dark:stroke-white/10"
+          className="stroke-brand-50 dark:stroke-white/10"
         />
         <g transform={`rotate(-90 ${size / 2} ${size / 2})`}>
           {segments.map((segment, index) => {
@@ -141,7 +141,7 @@ export function Modal({
   return createPortal(
     <div className="fixed inset-0 z-[90] flex items-end justify-center sm:items-center sm:p-6">
       <div
-        className="absolute inset-0 bg-slate-950/60 backdrop-blur-sm"
+        className="absolute inset-0 bg-brand-950/70 backdrop-blur-sm"
         onClick={onClose}
         aria-hidden="true"
       />
@@ -150,7 +150,7 @@ export function Modal({
         aria-modal="true"
         aria-label={label}
         className={cn(
-          'relative z-10 max-h-[92vh] w-full overflow-y-auto rounded-t-3xl border border-slate-200 bg-white shadow-2xl animate-pop no-scrollbar sm:max-w-lg sm:rounded-3xl dark:border-white/10 dark:bg-[#0f1729]',
+          'relative z-10 max-h-[92vh] w-full overflow-y-auto rounded-t-3xl border border-brand-100 bg-white shadow-2xl animate-pop no-scrollbar sm:max-w-lg sm:rounded-3xl dark:border-white/10 dark:bg-[#0f1729]',
           className,
         )}
       >
@@ -183,7 +183,7 @@ export function ProgressBar({ value, tone = 'brand' }: { value: number; tone?: '
         ? 'bg-gradient-to-r from-gold-300 to-gold-500'
         : 'bg-gradient-to-r from-brand-500 to-brand-700'
   return (
-    <div className="h-2 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-white/10">
+    <div className="h-2 w-full overflow-hidden rounded-full bg-brand-50 dark:bg-white/10">
       <div className={cn('h-full rounded-full transition-all duration-500', color)} style={{ width: `${clamped}%` }} />
     </div>
   )
@@ -287,14 +287,14 @@ export function FormModal({
           <span className="mx-auto grid size-16 place-items-center rounded-full bg-emerald-50 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-300">
             <CheckCircle2 className="size-8" aria-hidden="true" />
           </span>
-          <h2 className="mt-5 text-xl font-semibold text-slate-900 dark:text-white">{successTitle}</h2>
-          <p className="mt-2 text-sm leading-6 text-slate-500 dark:text-slate-400">{successBody(values)}</p>
+          <h2 className="mt-5 font-display text-2xl font-semibold text-brand-950 dark:text-white">{successTitle}</h2>
+          <p className="mt-2 text-sm leading-6 text-brand-500 dark:text-brand-400">{successBody(values)}</p>
           {successMeta && (
-            <dl className="mt-6 space-y-2 rounded-2xl border border-slate-200 p-4 text-left text-sm dark:border-white/10">
+            <dl className="mt-6 space-y-2 rounded-2xl border border-brand-100 p-4 text-left text-sm dark:border-white/10">
               {successMeta(values).map((row) => (
                 <div key={row.label} className="flex items-center justify-between gap-4">
-                  <dt className="text-slate-500 dark:text-slate-400">{row.label}</dt>
-                  <dd className="font-semibold text-slate-900 dark:text-white">{row.value}</dd>
+                  <dt className="text-brand-500 dark:text-brand-400">{row.label}</dt>
+                  <dd className="font-semibold text-brand-950 dark:text-white">{row.value}</dd>
                 </div>
               ))}
             </dl>
@@ -302,27 +302,27 @@ export function FormModal({
           <button
             type="button"
             onClick={onClose}
-            className="mt-7 inline-flex w-full items-center justify-center rounded-xl bg-slate-900 px-5 py-3 text-sm font-semibold text-white transition hover:bg-slate-800 dark:bg-white dark:text-slate-900 dark:hover:bg-slate-200"
+            className="mt-7 inline-flex w-full items-center justify-center rounded-xl bg-brand-950 px-5 py-3 text-sm font-semibold text-white transition hover:bg-brand-800 dark:bg-white dark:text-brand-950 dark:hover:bg-brand-100"
           >
             Done
           </button>
         </div>
       ) : (
         <form onSubmit={handleSubmit}>
-          <div className="flex items-start justify-between gap-4 border-b border-slate-100 p-6 dark:border-white/10">
+          <div className="flex items-start justify-between gap-4 border-b border-brand-100/70 p-6 dark:border-white/10">
             <div className="flex items-start gap-3">
               <span className={cn('grid size-11 place-items-center rounded-xl', accentStyles[accent])}>
                 {icon ?? <Wallet className="size-5" aria-hidden="true" />}
               </span>
               <div>
-                <h2 className="text-lg font-semibold text-slate-900 dark:text-white">{title}</h2>
-                {subtitle && <p className="mt-0.5 text-sm text-slate-500 dark:text-slate-400">{subtitle}</p>}
+                <h2 className="font-display text-xl font-semibold text-brand-950 dark:text-white">{title}</h2>
+                {subtitle && <p className="mt-0.5 text-sm text-brand-500 dark:text-brand-400">{subtitle}</p>}
               </div>
             </div>
             <button
               type="button"
               onClick={onClose}
-              className="grid size-9 place-items-center rounded-lg text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-white/10 dark:hover:text-white"
+              className="grid size-9 place-items-center rounded-lg text-brand-400 transition hover:bg-brand-50 hover:text-brand-700 dark:hover:bg-white/10 dark:hover:text-white"
               aria-label="Close dialog"
             >
               <X className="size-5" aria-hidden="true" />
@@ -332,12 +332,12 @@ export function FormModal({
           <div className="grid gap-4 p-6">
             {fields.map((field) => (
               <label key={field.name} className="block">
-                <span className="text-sm font-semibold text-slate-700 dark:text-slate-200">{field.label}</span>
+                <span className="text-sm font-semibold text-brand-700 dark:text-slate-200">{field.label}</span>
                 {field.type === 'select' ? (
                   <select
                     value={values[field.name] ?? ''}
                     onChange={(event) => update(field.name, event.target.value)}
-                    className="mt-2 w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-900 outline-none transition focus:border-brand-500 focus:ring-2 focus:ring-brand-200 dark:border-white/10 dark:bg-white/5 dark:text-white dark:focus:border-brand-400 dark:focus:ring-brand-500/30"
+                    className="mt-2 w-full rounded-xl border border-brand-100 bg-white px-4 py-3 text-sm text-brand-950 outline-none transition focus:border-gold-400 focus:ring-2 focus:ring-gold-200 dark:border-white/10 dark:bg-white/5 dark:text-white dark:focus:border-gold-400 dark:focus:ring-gold-400/20"
                   >
                     {field.options?.map((option) => (
                       <option key={option.value} value={option.value}>
@@ -351,12 +351,12 @@ export function FormModal({
                     onChange={(event) => update(field.name, event.target.value)}
                     placeholder={field.placeholder}
                     rows={3}
-                    className="mt-2 w-full resize-none rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-brand-500 focus:ring-2 focus:ring-brand-200 dark:border-white/10 dark:bg-white/5 dark:text-white dark:placeholder:text-slate-500 dark:focus:border-brand-400 dark:focus:ring-brand-500/30"
+                    className="mt-2 w-full resize-none rounded-xl border border-brand-100 bg-white px-4 py-3 text-sm text-brand-950 outline-none transition placeholder:text-brand-400 focus:border-gold-400 focus:ring-2 focus:ring-gold-200 dark:border-white/10 dark:bg-white/5 dark:text-white dark:placeholder:text-brand-500 dark:focus:border-gold-400 dark:focus:ring-gold-400/20"
                   />
                 ) : (
                   <div className="relative mt-2">
                     {field.prefix && (
-                      <span className="pointer-events-none absolute top-1/2 left-4 -translate-y-1/2 text-sm font-semibold text-slate-400">
+                      <span className="pointer-events-none absolute top-1/2 left-4 -translate-y-1/2 text-sm font-semibold text-brand-400">
                         {field.prefix}
                       </span>
                     )}
@@ -368,17 +368,17 @@ export function FormModal({
                       placeholder={field.placeholder}
                       autoComplete={field.autoComplete}
                       className={cn(
-                        'w-full rounded-xl border bg-white px-4 py-3 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-brand-500 focus:ring-2 focus:ring-brand-200 dark:border-white/10 dark:bg-white/5 dark:text-white dark:placeholder:text-slate-500 dark:focus:border-brand-400 dark:focus:ring-brand-500/30',
+                        'w-full rounded-xl border bg-white px-4 py-3 text-sm text-brand-950 outline-none transition placeholder:text-brand-400 focus:border-gold-400 focus:ring-2 focus:ring-gold-200 dark:border-white/10 dark:bg-white/5 dark:text-white dark:placeholder:text-brand-500 dark:focus:border-gold-400 dark:focus:ring-gold-400/20',
                         field.prefix ? 'pl-9' : '',
                         errors[field.name]
                           ? 'border-rose-400 focus:border-rose-400 focus:ring-rose-200 dark:focus:ring-rose-500/30'
-                          : 'border-slate-200',
+                          : 'border-brand-100',
                       )}
                     />
                   </div>
                 )}
                 {field.hint && !errors[field.name] && (
-                  <span className="mt-1 block text-xs text-slate-400 dark:text-slate-500">{field.hint}</span>
+                  <span className="mt-1 block text-xs text-brand-400 dark:text-brand-500">{field.hint}</span>
                 )}
                 {errors[field.name] && (
                   <span className="mt-1 block text-xs font-medium text-rose-500">{errors[field.name]}</span>
@@ -389,7 +389,7 @@ export function FormModal({
             <button
               type="submit"
               disabled={phase === 'processing'}
-              className="mt-2 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-slate-900 px-5 py-3.5 text-sm font-semibold text-white transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-70 dark:bg-white dark:text-slate-900 dark:hover:bg-slate-200"
+              className="mt-2 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-brand-950 px-5 py-3.5 text-sm font-semibold text-white transition hover:bg-brand-800 disabled:cursor-not-allowed disabled:opacity-70 dark:bg-white dark:text-brand-950 dark:hover:bg-brand-100"
             >
               {phase === 'processing' && <Loader2 className="size-4 animate-spin" aria-hidden="true" />}
               {phase === 'processing' ? 'Processing…' : submitLabel}

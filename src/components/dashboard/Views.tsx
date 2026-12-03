@@ -32,7 +32,7 @@ import { cn, ProgressBar, ZelleMark } from './ui'
 import { DashboardHome, VirtualCard } from './Main'
 
 const inputClass =
-  'mt-2 w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-brand-500 focus:ring-2 focus:ring-brand-200 dark:border-white/10 dark:bg-white/5 dark:text-white dark:placeholder:text-slate-500 dark:focus:border-brand-400 dark:focus:ring-brand-500/30'
+  'mt-2 w-full rounded-xl border border-brand-100 bg-white px-4 py-3 text-sm text-brand-950 outline-none transition placeholder:text-brand-400 focus:border-brand-500 focus:ring-2 focus:ring-brand-200 dark:border-white/10 dark:bg-white/5 dark:text-white dark:placeholder:text-brand-500 dark:focus:border-brand-400 dark:focus:ring-brand-500/30'
 
 function Panel({
   title,
@@ -50,14 +50,14 @@ function Panel({
   return (
     <section
       className={cn(
-        'rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_18px_50px_-34px_rgba(10,27,40,0.4)] dark:border-white/10 dark:bg-[#0f1729]',
+        'rounded-3xl border border-brand-100/80 bg-white/80 p-5 shadow-card backdrop-blur dark:border-white/10 dark:bg-white/[0.04]',
         className,
       )}
     >
       <div className="flex items-start justify-between gap-3">
         <div>
-          <h2 className="text-sm font-semibold text-slate-900 dark:text-white">{title}</h2>
-          {subtitle && <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">{subtitle}</p>}
+          <h2 className="font-display text-xl font-semibold text-brand-950 dark:text-white">{title}</h2>
+          {subtitle && <p className="mt-0.5 text-xs text-brand-500 dark:text-brand-400">{subtitle}</p>}
         </div>
         {action}
       </div>
@@ -76,7 +76,7 @@ function Toggle({ on, onClick, label }: { on: boolean; onClick: () => void; labe
       onClick={onClick}
       className={cn(
         'relative h-6 w-11 shrink-0 rounded-full transition-colors',
-        on ? 'bg-emerald-500' : 'bg-slate-300 dark:bg-white/20',
+        on ? 'bg-emerald-500' : 'bg-brand-200 dark:bg-white/20',
       )}
     >
       <span
@@ -92,7 +92,7 @@ function Toggle({ on, onClick, label }: { on: boolean; onClick: () => void; labe
 function ActivityList({ limit = 8 }: { limit?: number }) {
   const { transactions, money, dateLabel } = useDashboard()
   return (
-    <ul className="mt-4 divide-y divide-slate-100 dark:divide-white/5">
+    <ul className="mt-4 divide-y divide-brand-100/70 dark:divide-white/5">
       {transactions.slice(0, limit).map((transaction) => {
         const credit = transaction.type === 'credit'
         return (
@@ -102,23 +102,23 @@ function ActivityList({ limit = 8 }: { limit?: number }) {
                 'grid size-9 shrink-0 place-items-center rounded-full',
                 credit
                   ? 'bg-emerald-50 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-300'
-                  : 'bg-slate-100 text-slate-500 dark:bg-white/10 dark:text-slate-300',
+                  : 'bg-brand-50 text-brand-500 dark:bg-white/10 dark:text-slate-300',
               )}
             >
               {credit ? <ArrowDownLeft className="size-4" aria-hidden="true" /> : <ArrowUpRight className="size-4" aria-hidden="true" />}
             </span>
             <div className="min-w-0 flex-1">
-              <p className="truncate text-sm font-semibold text-slate-900 dark:text-white">{transaction.name}</p>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400">
+              <p className="truncate text-sm font-semibold text-brand-950 dark:text-white">{transaction.name}</p>
+              <p className="text-[11px] text-brand-500 dark:text-brand-400">
                 {transaction.category} · {dateLabel(transaction.date)}
               </p>
             </div>
             <div className="text-right">
-              <p className={cn('text-sm font-semibold', credit ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-900 dark:text-white')}>
+              <p className={cn('text-sm font-semibold', credit ? 'text-emerald-600 dark:text-emerald-400' : 'text-brand-950 dark:text-white')}>
                 {credit ? '+' : '−'}
                 {money(transaction.amount)}
               </p>
-              <p className="text-[10px] uppercase tracking-wide text-slate-400 dark:text-slate-500">{transaction.status}</p>
+              <p className="text-[10px] uppercase tracking-wide text-brand-400 dark:text-brand-500">{transaction.status}</p>
             </div>
           </li>
         )
@@ -160,14 +160,14 @@ export function TransfersView() {
             key={label}
             type="button"
             onClick={() => openModal(modal)}
-            className="group flex items-center gap-3 rounded-2xl border border-slate-200/80 bg-white p-4 text-left transition hover:-translate-y-0.5 hover:border-brand-300 dark:border-white/10 dark:bg-[#0f1729] dark:hover:border-brand-400/40"
+            className="group flex items-center gap-3 rounded-2xl border border-brand-100/80 bg-white p-4 text-left transition hover:-translate-y-0.5 hover:border-brand-300 dark:border-white/10 dark:bg-[#0f1729] dark:hover:border-brand-400/40"
           >
             <span className={cn('grid size-11 shrink-0 place-items-center rounded-xl', tone)}>
               <Icon className="size-5" aria-hidden="true" />
             </span>
             <span>
-              <span className="block text-sm font-semibold text-slate-900 dark:text-white">{label}</span>
-              <span className="block text-[11px] text-slate-500 dark:text-slate-400">{desc}</span>
+              <span className="block text-sm font-semibold text-brand-950 dark:text-white">{label}</span>
+              <span className="block text-[11px] text-brand-500 dark:text-brand-400">{desc}</span>
             </span>
           </button>
         ))}
@@ -184,18 +184,18 @@ export function TransfersView() {
               { name: 'Amara Cole', handle: 'amara@mail.com', amount: 850 },
               { name: 'Northwind Supply', handle: 'ap@northwind.io', amount: 5120 },
             ].map((person) => (
-              <li key={person.name} className="flex items-center gap-3 rounded-xl bg-slate-50 px-3 py-2.5 dark:bg-white/5">
+              <li key={person.name} className="flex items-center gap-3 rounded-xl bg-sand-50 px-3 py-2.5 dark:bg-white/5">
                 <span className="grid size-9 place-items-center rounded-full bg-gradient-to-br from-brand-700 to-brand-950 text-xs font-bold text-white">
                   {person.name.split(' ').map((part) => part[0]).join('').slice(0, 2)}
                 </span>
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-semibold text-slate-900 dark:text-white">{person.name}</p>
-                  <p className="truncate text-[11px] text-slate-500 dark:text-slate-400">{person.handle}</p>
+                  <p className="truncate text-sm font-semibold text-brand-950 dark:text-white">{person.name}</p>
+                  <p className="truncate text-[11px] text-brand-500 dark:text-brand-400">{person.handle}</p>
                 </div>
                 <button
                   type="button"
                   onClick={() => openModal('send')}
-                  className="shrink-0 rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-semibold text-brand-700 transition hover:bg-white dark:border-white/10 dark:text-brand-200 dark:hover:bg-white/10"
+                  className="shrink-0 rounded-lg border border-brand-100 px-2.5 py-1.5 text-xs font-semibold text-brand-700 transition hover:bg-white dark:border-white/10 dark:text-brand-200 dark:hover:bg-white/10"
                 >
                   Send {money(person.amount)}
                 </button>
@@ -250,13 +250,13 @@ export function ZelleView() {
               { name: 'Skyline Studio', handle: 'pay@skyline.co' },
               { name: 'Devon Park', handle: 'devon.park@mail.com' },
             ].map((contact) => (
-              <li key={contact.name} className="flex items-center gap-3 rounded-xl bg-slate-50 px-3 py-2.5 dark:bg-white/5">
+              <li key={contact.name} className="flex items-center gap-3 rounded-xl bg-sand-50 px-3 py-2.5 dark:bg-white/5">
                 <span className="grid size-9 place-items-center rounded-full bg-[#6D1ED4]/10 text-xs font-bold text-[#6D1ED4] dark:bg-[#6D1ED4]/30 dark:text-white">
                   {contact.name.split(' ').map((part) => part[0]).join('').slice(0, 2)}
                 </span>
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-semibold text-slate-900 dark:text-white">{contact.name}</p>
-                  <p className="truncate text-[11px] text-slate-500 dark:text-slate-400">{contact.handle}</p>
+                  <p className="truncate text-sm font-semibold text-brand-950 dark:text-white">{contact.name}</p>
+                  <p className="truncate text-[11px] text-brand-500 dark:text-brand-400">{contact.handle}</p>
                 </div>
                 <button
                   type="button"
@@ -272,19 +272,19 @@ export function ZelleView() {
 
         <Panel title="Zelle activity" subtitle="Recent Zelle transfers">
           {zelleTransactions.length === 0 ? (
-            <p className="mt-6 text-sm text-slate-500 dark:text-slate-400">No Zelle transfers yet.</p>
+            <p className="mt-6 text-sm text-brand-500 dark:text-brand-400">No Zelle transfers yet.</p>
           ) : (
-            <ul className="mt-4 divide-y divide-slate-100 dark:divide-white/5">
+            <ul className="mt-4 divide-y divide-brand-100/70 dark:divide-white/5">
               {zelleTransactions.map((transaction) => (
                 <li key={transaction.id} className="flex items-center justify-between gap-3 py-3">
                   <div className="flex items-center gap-3">
                     <ZelleMark className="size-9 text-xs" />
                     <div>
-                      <p className="text-sm font-semibold text-slate-900 dark:text-white">{transaction.name}</p>
-                      <p className="text-[11px] text-slate-500 dark:text-slate-400">{dateLabel(transaction.date)}</p>
+                      <p className="text-sm font-semibold text-brand-950 dark:text-white">{transaction.name}</p>
+                      <p className="text-[11px] text-brand-500 dark:text-brand-400">{dateLabel(transaction.date)}</p>
                     </div>
                   </div>
-                  <p className="text-sm font-semibold text-slate-900 dark:text-white">
+                  <p className="text-sm font-semibold text-brand-950 dark:text-white">
                     {transaction.type === 'credit' ? '+' : '−'}
                     {money(transaction.amount)}
                   </p>
@@ -329,16 +329,16 @@ export function InternationalView() {
 
       <div className="grid gap-6 lg:grid-cols-[1.3fr_1fr]">
         <Panel title="Today's FX rates" subtitle="Indicative mid-market rates in USD">
-          <ul className="mt-4 divide-y divide-slate-100 dark:divide-white/5">
+          <ul className="mt-4 divide-y divide-brand-100/70 dark:divide-white/5">
             {corridors.map((corridor) => (
               <li key={corridor.code} className="flex items-center justify-between py-3">
                 <div className="flex items-center gap-3">
-                  <span className="grid size-9 place-items-center rounded-lg bg-slate-100 text-xs font-bold text-slate-600 dark:bg-white/10 dark:text-slate-200">
+                  <span className="grid size-9 place-items-center rounded-lg bg-brand-50 text-xs font-bold text-brand-600 dark:bg-white/10 dark:text-slate-200">
                     {corridor.code}
                   </span>
-                  <p className="text-sm font-semibold text-slate-900 dark:text-white">{corridor.country}</p>
+                  <p className="text-sm font-semibold text-brand-950 dark:text-white">{corridor.country}</p>
                 </div>
-                <p className="text-sm font-semibold text-slate-900 dark:text-white">
+                <p className="text-sm font-semibold text-brand-950 dark:text-white">
                   1 USD = {corridor.rate} {corridor.code}
                 </p>
               </li>
@@ -355,9 +355,9 @@ export function InternationalView() {
                 { label: 'Cut-off time', value: '4:00 PM ET' },
                 { label: 'Settlement', value: '1–3 business days' },
               ].map((row) => (
-                <div key={row.label} className="flex items-center justify-between rounded-xl bg-slate-50 px-3.5 py-2.5 dark:bg-white/5">
-                  <dt className="text-slate-500 dark:text-slate-400">{row.label}</dt>
-                  <dd className="font-semibold text-slate-900 dark:text-white">{row.value}</dd>
+                <div key={row.label} className="flex items-center justify-between rounded-xl bg-sand-50 px-3.5 py-2.5 dark:bg-white/5">
+                  <dt className="text-brand-500 dark:text-brand-400">{row.label}</dt>
+                  <dd className="font-semibold text-brand-950 dark:text-white">{row.value}</dd>
                 </div>
               ))}
             </dl>
@@ -366,7 +366,7 @@ export function InternationalView() {
             <button
               type="button"
               onClick={() => openModal('transfer')}
-              className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-slate-900 px-4 py-3 text-sm font-semibold text-white transition hover:bg-slate-800 dark:bg-white dark:text-slate-900 dark:hover:bg-slate-200"
+              className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-brand-950 px-4 py-3 text-sm font-semibold text-white transition hover:bg-brand-800 dark:bg-white dark:text-brand-950 dark:hover:bg-brand-100"
             >
               <Send className="size-4" aria-hidden="true" /> Request a quote
             </button>
@@ -390,9 +390,9 @@ export function CardsView() {
             <button
               type="button"
               onClick={addCard}
-              className="flex min-h-[220px] flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-slate-300 text-slate-500 transition hover:border-brand-400 hover:text-brand-600 dark:border-white/15 dark:text-slate-400 dark:hover:border-brand-400/50 dark:hover:text-brand-200"
+              className="flex min-h-[220px] flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-brand-200 text-brand-500 transition hover:border-brand-400 hover:text-brand-600 dark:border-white/15 dark:text-brand-400 dark:hover:border-brand-400/50 dark:hover:text-brand-200"
             >
-              <span className="grid size-11 place-items-center rounded-full bg-slate-100 dark:bg-white/10">
+              <span className="grid size-11 place-items-center rounded-full bg-brand-50 dark:bg-white/10">
                 <Plus className="size-5" aria-hidden="true" />
               </span>
               <span className="text-sm font-semibold">Create a virtual card</span>
@@ -409,13 +409,13 @@ export function CardsView() {
                 { label: 'Contactless', icon: CreditCard, desc: 'Tap to pay enabled' },
                 { label: 'Online payments', icon: ShieldCheck, desc: 'Secured with 3-D Secure' },
               ].map((item) => (
-                <div key={item.label} className="flex items-center gap-3 rounded-xl bg-slate-50 px-3.5 py-3 dark:bg-white/5">
-                  <span className="grid size-8 place-items-center rounded-lg bg-white text-slate-600 shadow-sm dark:bg-white/10 dark:text-slate-200">
+                <div key={item.label} className="flex items-center gap-3 rounded-xl bg-sand-50 px-3.5 py-3 dark:bg-white/5">
+                  <span className="grid size-8 place-items-center rounded-lg bg-white text-brand-600 shadow-sm dark:bg-white/10 dark:text-slate-200">
                     <item.icon className="size-4" aria-hidden="true" />
                   </span>
                   <div className="flex-1">
-                    <p className="text-sm font-semibold text-slate-900 dark:text-white">{item.label}</p>
-                    <p className="text-[11px] text-slate-500 dark:text-slate-400">{item.desc}</p>
+                    <p className="text-sm font-semibold text-brand-950 dark:text-white">{item.label}</p>
+                    <p className="text-[11px] text-brand-500 dark:text-brand-400">{item.desc}</p>
                   </div>
                   <CheckCircle2 className="size-4 text-emerald-500" aria-hidden="true" />
                 </div>
@@ -423,7 +423,7 @@ export function CardsView() {
             </div>
           </Panel>
           <Panel title="Card benefits" subtitle="Included with every card">
-            <ul className="mt-4 space-y-2 text-sm text-slate-600 dark:text-slate-300">
+            <ul className="mt-4 space-y-2 text-sm text-brand-600 dark:text-slate-300">
               {['No foreign transaction fees', 'Virtual cards for online spending', 'Real-time spend alerts', '24/7 fraud monitoring'].map((benefit) => (
                 <li key={benefit} className="flex items-start gap-2">
                   <Sparkles className="mt-0.5 size-4 shrink-0 text-gold-500" aria-hidden="true" />
@@ -492,26 +492,26 @@ export function CryptoView() {
   return (
     <div className="space-y-6">
       <div className="grid gap-4 sm:grid-cols-3">
-        <div className="rounded-2xl border border-slate-200/80 bg-white p-5 dark:border-white/10 dark:bg-[#0f1729]">
-          <p className="text-xs font-medium text-slate-500 dark:text-slate-400">Crypto wallet</p>
-          <p className="mt-1 text-2xl font-semibold text-slate-900 dark:text-white">{money(cryptoTotal)}</p>
-          <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">
+        <div className="rounded-2xl border border-brand-100/80 bg-white p-5 dark:border-white/10 dark:bg-[#0f1729]">
+          <p className="text-xs font-medium text-brand-500 dark:text-brand-400">Crypto wallet</p>
+          <p className="mt-1 text-2xl font-semibold text-brand-950 dark:text-white">{money(cryptoTotal)}</p>
+          <p className="mt-2 text-xs text-brand-500 dark:text-brand-400">
             {holdings.length} {holdings.length === 1 ? 'asset' : 'assets'} · Multi-asset custody
           </p>
         </div>
-        <div className="rounded-2xl border border-slate-200/80 bg-white p-5 dark:border-white/10 dark:bg-[#0f1729]">
-          <p className="text-xs font-medium text-slate-500 dark:text-slate-400">Wallet assets</p>
-          <p className="mt-1 text-2xl font-semibold text-slate-900 dark:text-white">
+        <div className="rounded-2xl border border-brand-100/80 bg-white p-5 dark:border-white/10 dark:bg-[#0f1729]">
+          <p className="text-xs font-medium text-brand-500 dark:text-brand-400">Wallet assets</p>
+          <p className="mt-1 text-2xl font-semibold text-brand-950 dark:text-white">
             {walletSymbols.length > 0 ? walletSymbols.join(' · ') : '—'}
           </p>
-          <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">
+          <p className="mt-2 text-xs text-brand-500 dark:text-brand-400">
             {holdings.length > walletSymbols.length ? `+${holdings.length - walletSymbols.length} more` : 'Managed by your advisor'}
           </p>
         </div>
-        <div className="rounded-2xl border border-slate-200/80 bg-white p-5 dark:border-white/10 dark:bg-[#0f1729]">
-          <p className="text-xs font-medium text-slate-500 dark:text-slate-400">Cash available</p>
-          <p className="mt-1 text-2xl font-semibold text-slate-900 dark:text-white">{money(fiat)}</p>
-          <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">Settled USD</p>
+        <div className="rounded-2xl border border-brand-100/80 bg-white p-5 dark:border-white/10 dark:bg-[#0f1729]">
+          <p className="text-xs font-medium text-brand-500 dark:text-brand-400">Cash available</p>
+          <p className="mt-1 text-2xl font-semibold text-brand-950 dark:text-white">{money(fiat)}</p>
+          <p className="mt-2 text-xs text-brand-500 dark:text-brand-400">Settled USD</p>
         </div>
       </div>
 
@@ -519,27 +519,27 @@ export function CryptoView() {
         <Panel title="Your holdings" subtitle="Every crypto asset attached to your wallet">
           {holdings.length === 0 ? (
             <div className="mt-6 flex flex-col items-center gap-2 text-center">
-              <span className="grid size-12 place-items-center rounded-full bg-slate-100 text-slate-400 dark:bg-white/10">
+              <span className="grid size-12 place-items-center rounded-full bg-brand-50 text-brand-400 dark:bg-white/10">
                 <Wallet className="size-6" aria-hidden="true" />
               </span>
-              <p className="text-sm font-semibold text-slate-600 dark:text-slate-300">No crypto assets yet</p>
-              <p className="text-xs text-slate-400">Your advisor can add assets to your wallet from the admin panel.</p>
+              <p className="text-sm font-semibold text-brand-600 dark:text-slate-300">No crypto assets yet</p>
+              <p className="text-xs text-brand-400">Your advisor can add assets to your wallet from the admin panel.</p>
             </div>
           ) : (
             <ul className="mt-4 space-y-3">
               {holdings.map((holding) => (
-                <li key={holding.id} className="flex items-center gap-3 rounded-xl border border-slate-200 px-4 py-3 dark:border-white/10">
+                <li key={holding.id} className="flex items-center gap-3 rounded-xl border border-brand-100 px-4 py-3 dark:border-white/10">
                   <span className={cn('grid size-10 place-items-center rounded-full bg-gradient-to-br text-sm font-bold text-white', tintFor(holding.symbol))}>
                     {holding.symbol.slice(0, 1)}
                   </span>
                   <div className="min-w-0 flex-1">
-                    <p className="text-sm font-semibold text-slate-900 dark:text-white">{holding.name}</p>
-                    <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                    <p className="text-sm font-semibold text-brand-950 dark:text-white">{holding.name}</p>
+                    <p className="text-[11px] text-brand-500 dark:text-brand-400">
                       {cryptoAmount(holding.units, holding.symbol)}
                       {holding.priceUsd > 0 ? ` · ${money(holding.priceUsd)} / ${holding.symbol}` : ''}
                     </p>
                   </div>
-                  <p className="text-sm font-semibold text-slate-900 dark:text-white">{money(holding.valueUsd)}</p>
+                  <p className="text-sm font-semibold text-brand-950 dark:text-white">{money(holding.valueUsd)}</p>
                 </li>
               ))}
             </ul>
@@ -553,7 +553,7 @@ export function CryptoView() {
 
         <Panel title="Buy & sell" subtitle="Trade crypto with your cash balance">
           {holdings.length === 0 ? (
-            <p className="mt-6 text-sm text-slate-500 dark:text-slate-400">
+            <p className="mt-6 text-sm text-brand-500 dark:text-brand-400">
               There are no crypto assets to trade yet. Ask your advisor to add assets to your wallet.
             </p>
           ) : (
@@ -571,7 +571,7 @@ export function CryptoView() {
                       'rounded-xl border px-3 py-2.5 text-sm font-semibold transition',
                       activeSymbol === holding.symbol
                         ? 'border-brand-500 bg-brand-50 text-brand-700 dark:border-brand-400 dark:bg-brand-500/15 dark:text-brand-200'
-                        : 'border-slate-200 text-slate-600 hover:bg-slate-50 dark:border-white/10 dark:text-slate-300 dark:hover:bg-white/5',
+                        : 'border-brand-100 text-brand-600 hover:bg-sand-50 dark:border-white/10 dark:text-slate-300 dark:hover:bg-white/5',
                     )}
                   >
                     {holding.symbol}
@@ -594,7 +594,7 @@ export function CryptoView() {
                         ? option === 'buy'
                           ? 'bg-emerald-500 text-white'
                           : 'bg-rose-500 text-white'
-                        : 'bg-slate-100 text-slate-600 dark:bg-white/10 dark:text-slate-300',
+                        : 'bg-brand-50 text-brand-600 dark:bg-white/10 dark:text-slate-300',
                     )}
                   >
                     {option}
@@ -603,7 +603,7 @@ export function CryptoView() {
               </div>
 
               <label className="block">
-                <span className="text-sm font-semibold text-slate-700 dark:text-slate-200">Amount (USD)</span>
+                <span className="text-sm font-semibold text-brand-700 dark:text-slate-200">Amount (USD)</span>
                 <input
                   type="number"
                   inputMode="decimal"
@@ -617,7 +617,7 @@ export function CryptoView() {
                 />
               </label>
 
-              <div className="rounded-xl bg-slate-50 px-3.5 py-3 text-xs text-slate-500 dark:bg-white/5 dark:text-slate-400">
+              <div className="rounded-xl bg-sand-50 px-3.5 py-3 text-xs text-brand-500 dark:bg-white/5 dark:text-brand-400">
                 You hold {money(selectedValue)} in {selected?.name}. {side === 'buy' ? 'Buys use your cash balance.' : 'Proceeds settle to cash.'}
               </div>
 
@@ -625,7 +625,7 @@ export function CryptoView() {
 
               <button
                 type="submit"
-                className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-slate-900 px-5 py-3 text-sm font-semibold text-white transition hover:bg-slate-800 dark:bg-white dark:text-slate-900 dark:hover:bg-slate-200"
+                className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-brand-950 px-5 py-3 text-sm font-semibold text-white transition hover:bg-brand-800 dark:bg-white dark:text-brand-950 dark:hover:bg-brand-100"
               >
                 <Coins className="size-4" aria-hidden="true" />
                 {side === 'buy' ? 'Buy' : 'Sell'} {selected?.symbol}
@@ -641,15 +641,15 @@ export function CryptoView() {
 function LoanRow({ loan }: { loan: LoanApplication }) {
   const { money, dateLabel } = useDashboard()
   return (
-    <li className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 px-4 py-3 dark:border-white/10">
+    <li className="flex items-center justify-between gap-3 rounded-xl border border-brand-100 px-4 py-3 dark:border-white/10">
       <div>
-        <p className="text-sm font-semibold text-slate-900 dark:text-white">{loan.purpose}</p>
-        <p className="text-[11px] text-slate-500 dark:text-slate-400">
+        <p className="text-sm font-semibold text-brand-950 dark:text-white">{loan.purpose}</p>
+        <p className="text-[11px] text-brand-500 dark:text-brand-400">
           {loan.term} · {dateLabel(loan.createdAt)}
         </p>
       </div>
       <div className="text-right">
-        <p className="text-sm font-semibold text-slate-900 dark:text-white">{money(loan.amount)}</p>
+        <p className="text-sm font-semibold text-brand-950 dark:text-white">{money(loan.amount)}</p>
         <span
           className={cn(
             'text-[10px] font-semibold uppercase tracking-wide',
@@ -691,21 +691,21 @@ export function LoansView() {
   return (
     <div className="space-y-6">
       <div className="grid gap-4 sm:grid-cols-3">
-        <div className="rounded-2xl border border-slate-200/80 bg-white p-5 dark:border-white/10 dark:bg-[#0f1729]">
-          <p className="text-xs font-medium text-slate-500 dark:text-slate-400">Pre-approved credit</p>
-          <p className="mt-1 text-2xl font-semibold text-slate-900 dark:text-white">{money(150000)}</p>
+        <div className="rounded-2xl border border-brand-100/80 bg-white p-5 dark:border-white/10 dark:bg-[#0f1729]">
+          <p className="text-xs font-medium text-brand-500 dark:text-brand-400">Pre-approved credit</p>
+          <p className="mt-1 text-2xl font-semibold text-brand-950 dark:text-white">{money(150000)}</p>
           <ProgressBar value={42} tone="gold" />
-          <p className="mt-2 text-[11px] text-slate-400">Based on account history</p>
+          <p className="mt-2 text-[11px] text-brand-400">Based on account history</p>
         </div>
-        <div className="rounded-2xl border border-slate-200/80 bg-white p-5 dark:border-white/10 dark:bg-[#0f1729]">
-          <p className="text-xs font-medium text-slate-500 dark:text-slate-400">Approved loans</p>
-          <p className="mt-1 text-2xl font-semibold text-slate-900 dark:text-white">{money(approved)}</p>
-          <p className="mt-2 text-[11px] text-slate-400">{loans.filter((loan) => loan.status === 'approved').length} active</p>
+        <div className="rounded-2xl border border-brand-100/80 bg-white p-5 dark:border-white/10 dark:bg-[#0f1729]">
+          <p className="text-xs font-medium text-brand-500 dark:text-brand-400">Approved loans</p>
+          <p className="mt-1 text-2xl font-semibold text-brand-950 dark:text-white">{money(approved)}</p>
+          <p className="mt-2 text-[11px] text-brand-400">{loans.filter((loan) => loan.status === 'approved').length} active</p>
         </div>
-        <div className="rounded-2xl border border-slate-200/80 bg-white p-5 dark:border-white/10 dark:bg-[#0f1729]">
-          <p className="text-xs font-medium text-slate-500 dark:text-slate-400">Applications</p>
-          <p className="mt-1 text-2xl font-semibold text-slate-900 dark:text-white">{loans.length}</p>
-          <p className="mt-2 text-[11px] text-slate-400">Lifetime</p>
+        <div className="rounded-2xl border border-brand-100/80 bg-white p-5 dark:border-white/10 dark:bg-[#0f1729]">
+          <p className="text-xs font-medium text-brand-500 dark:text-brand-400">Applications</p>
+          <p className="mt-1 text-2xl font-semibold text-brand-950 dark:text-white">{loans.length}</p>
+          <p className="mt-2 text-[11px] text-brand-400">Lifetime</p>
         </div>
       </div>
 
@@ -713,7 +713,7 @@ export function LoansView() {
         <Panel title="Apply for financing" subtitle="Soft check, no impact to your credit score">
           <form onSubmit={submit} className="mt-4 space-y-3">
             <label className="block">
-              <span className="text-sm font-semibold text-slate-700 dark:text-slate-200">Loan amount (USD)</span>
+              <span className="text-sm font-semibold text-brand-700 dark:text-slate-200">Loan amount (USD)</span>
               <input
                 type="number"
                 inputMode="decimal"
@@ -727,7 +727,7 @@ export function LoansView() {
               />
             </label>
             <label className="block">
-              <span className="text-sm font-semibold text-slate-700 dark:text-slate-200">Purpose</span>
+              <span className="text-sm font-semibold text-brand-700 dark:text-slate-200">Purpose</span>
               <select value={purpose} onChange={(event) => setPurpose(event.target.value)} className={inputClass}>
                 {['Business expansion', 'Working capital', 'Equipment', 'Real estate', 'Debt consolidation'].map((option) => (
                   <option key={option} value={option}>
@@ -737,7 +737,7 @@ export function LoansView() {
               </select>
             </label>
             <label className="block">
-              <span className="text-sm font-semibold text-slate-700 dark:text-slate-200">Term</span>
+              <span className="text-sm font-semibold text-brand-700 dark:text-slate-200">Term</span>
               <select value={term} onChange={(event) => setTerm(event.target.value)} className={inputClass}>
                 {['12 months', '24 months', '36 months', '60 months'].map((option) => (
                   <option key={option} value={option}>
@@ -749,7 +749,7 @@ export function LoansView() {
             {error && <p className="text-xs font-medium text-rose-500">{error}</p>}
             <button
               type="submit"
-              className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-slate-900 px-5 py-3 text-sm font-semibold text-white transition hover:bg-slate-800 dark:bg-white dark:text-slate-900 dark:hover:bg-slate-200"
+              className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-brand-950 px-5 py-3 text-sm font-semibold text-white transition hover:bg-brand-800 dark:bg-white dark:text-brand-950 dark:hover:bg-brand-100"
             >
               <Landmark className="size-4" aria-hidden="true" /> Submit application
             </button>
@@ -759,11 +759,11 @@ export function LoansView() {
         <Panel title="Your applications" subtitle="Track the status of each request">
           {loans.length === 0 ? (
             <div className="mt-6 flex flex-col items-center gap-2 text-center">
-              <span className="grid size-12 place-items-center rounded-full bg-slate-100 text-slate-400 dark:bg-white/10">
+              <span className="grid size-12 place-items-center rounded-full bg-brand-50 text-brand-400 dark:bg-white/10">
                 <Landmark className="size-6" aria-hidden="true" />
               </span>
-              <p className="text-sm font-semibold text-slate-600 dark:text-slate-300">No applications yet</p>
-              <p className="text-xs text-slate-400">Submit one and it will appear here instantly.</p>
+              <p className="text-sm font-semibold text-brand-600 dark:text-slate-300">No applications yet</p>
+              <p className="text-xs text-brand-400">Submit one and it will appear here instantly.</p>
             </div>
           ) : (
             <ul className="mt-4 space-y-2">
@@ -799,16 +799,16 @@ export function SettingsView() {
       <Panel title="Profile" subtitle="How your name appears across Heritage Capital">
         <form onSubmit={submit} className="mt-4 space-y-3">
           <label className="block">
-            <span className="text-sm font-semibold text-slate-700 dark:text-slate-200">Full name / business name</span>
+            <span className="text-sm font-semibold text-brand-700 dark:text-slate-200">Full name / business name</span>
             <input value={name} onChange={(event) => setName(event.target.value)} className={inputClass} />
           </label>
           <label className="block">
-            <span className="text-sm font-semibold text-slate-700 dark:text-slate-200">Email</span>
+            <span className="text-sm font-semibold text-brand-700 dark:text-slate-200">Email</span>
             <input type="email" value={profileEmail} onChange={(event) => setProfileEmail(event.target.value)} className={inputClass} />
           </label>
           <button
             type="submit"
-            className="inline-flex items-center gap-2 rounded-xl bg-slate-900 px-5 py-3 text-sm font-semibold text-white transition hover:bg-slate-800 dark:bg-white dark:text-slate-900 dark:hover:bg-slate-200"
+            className="inline-flex items-center gap-2 rounded-xl bg-brand-950 px-5 py-3 text-sm font-semibold text-white transition hover:bg-brand-800 dark:bg-white dark:text-brand-950 dark:hover:bg-brand-100"
           >
             {saved ? <CheckCircle2 className="size-4 text-emerald-400" aria-hidden="true" /> : <ShieldCheck className="size-4" aria-hidden="true" />}
             {saved ? 'Saved' : 'Save profile'}
@@ -819,12 +819,12 @@ export function SettingsView() {
       <div className="space-y-6">
         <Panel title="Preferences" subtitle="Appearance and language">
           <div className="mt-4 space-y-2">
-            <div className="flex items-center justify-between rounded-xl bg-slate-50 px-3.5 py-3 dark:bg-white/5">
-              <span className="text-sm font-medium text-slate-700 dark:text-slate-200">Dark mode</span>
+            <div className="flex items-center justify-between rounded-xl bg-sand-50 px-3.5 py-3 dark:bg-white/5">
+              <span className="text-sm font-medium text-brand-700 dark:text-slate-200">Dark mode</span>
               <Toggle on={theme === 'dark'} onClick={toggleTheme} label="Toggle dark mode" />
             </div>
-            <label className="block rounded-xl bg-slate-50 px-3.5 py-3 dark:bg-white/5">
-              <span className="text-sm font-medium text-slate-700 dark:text-slate-200">Language</span>
+            <label className="block rounded-xl bg-sand-50 px-3.5 py-3 dark:bg-white/5">
+              <span className="text-sm font-medium text-brand-700 dark:text-slate-200">Language</span>
               <select value={locale} onChange={(event) => setLocale(event.target.value)} className={inputClass}>
                 {locales.map((option) => (
                   <option key={option.code} value={option.code}>
@@ -838,16 +838,16 @@ export function SettingsView() {
 
         <Panel title="Notifications" subtitle="Choose how we reach you">
           <div className="mt-4 space-y-2">
-            <div className="flex items-center justify-between rounded-xl bg-slate-50 px-3.5 py-3 dark:bg-white/5">
-              <span className="text-sm font-medium text-slate-700 dark:text-slate-200">Email alerts</span>
+            <div className="flex items-center justify-between rounded-xl bg-sand-50 px-3.5 py-3 dark:bg-white/5">
+              <span className="text-sm font-medium text-brand-700 dark:text-slate-200">Email alerts</span>
               <Toggle on={emailAlerts} onClick={() => setEmailAlerts((value) => !value)} label="Toggle email alerts" />
             </div>
-            <div className="flex items-center justify-between rounded-xl bg-slate-50 px-3.5 py-3 dark:bg-white/5">
-              <span className="text-sm font-medium text-slate-700 dark:text-slate-200">SMS alerts</span>
+            <div className="flex items-center justify-between rounded-xl bg-sand-50 px-3.5 py-3 dark:bg-white/5">
+              <span className="text-sm font-medium text-brand-700 dark:text-slate-200">SMS alerts</span>
               <Toggle on={smsAlerts} onClick={() => setSmsAlerts((value) => !value)} label="Toggle SMS alerts" />
             </div>
-            <div className="flex items-center justify-between rounded-xl bg-slate-50 px-3.5 py-3 dark:bg-white/5">
-              <span className="text-sm font-medium text-slate-700 dark:text-slate-200">Two-factor authentication</span>
+            <div className="flex items-center justify-between rounded-xl bg-sand-50 px-3.5 py-3 dark:bg-white/5">
+              <span className="text-sm font-medium text-brand-700 dark:text-slate-200">Two-factor authentication</span>
               <Toggle on={twoFactor} onClick={() => setTwoFactor((value) => !value)} label="Toggle two-factor authentication" />
             </div>
           </div>
@@ -894,14 +894,14 @@ export function SupportView() {
             key={item.label}
             type="button"
             onClick={item.action}
-            className="flex items-center gap-3 rounded-2xl border border-slate-200/80 bg-white p-4 text-left transition hover:-translate-y-0.5 hover:border-brand-300 dark:border-white/10 dark:bg-[#0f1729] dark:hover:border-brand-400/40"
+            className="flex items-center gap-3 rounded-2xl border border-brand-100/80 bg-white p-4 text-left transition hover:-translate-y-0.5 hover:border-brand-300 dark:border-white/10 dark:bg-[#0f1729] dark:hover:border-brand-400/40"
           >
             <span className="grid size-11 place-items-center rounded-xl bg-brand-50 text-brand-700 dark:bg-brand-500/15 dark:text-brand-200">
               <item.icon className="size-5" aria-hidden="true" />
             </span>
             <span>
-              <span className="block text-sm font-semibold text-slate-900 dark:text-white">{item.label}</span>
-              <span className="block text-[11px] text-slate-500 dark:text-slate-400">{item.desc}</span>
+              <span className="block text-sm font-semibold text-brand-950 dark:text-white">{item.label}</span>
+              <span className="block text-[11px] text-brand-500 dark:text-brand-400">{item.desc}</span>
             </span>
           </button>
         ))}
@@ -909,7 +909,7 @@ export function SupportView() {
 
       <div className="grid gap-6 lg:grid-cols-[1.4fr_1fr]">
         <Panel title="Frequently asked questions" subtitle="Tap a question to expand">
-          <div className="mt-4 divide-y divide-slate-100 dark:divide-white/5">
+          <div className="mt-4 divide-y divide-brand-100/70 dark:divide-white/5">
             {faqs.map((faq, index) => {
               const isOpen = open === index
               return (
@@ -920,10 +920,10 @@ export function SupportView() {
                     className="flex w-full items-center justify-between gap-3 py-2 text-left"
                     aria-expanded={isOpen}
                   >
-                    <span className="text-sm font-semibold text-slate-900 dark:text-white">{faq.q}</span>
-                    <ChevronDown className={cn('size-4 shrink-0 text-slate-400 transition-transform', isOpen && 'rotate-180')} aria-hidden="true" />
+                    <span className="text-sm font-semibold text-brand-950 dark:text-white">{faq.q}</span>
+                    <ChevronDown className={cn('size-4 shrink-0 text-brand-400 transition-transform', isOpen && 'rotate-180')} aria-hidden="true" />
                   </button>
-                  {isOpen && <p className="pr-6 pb-2 text-sm leading-6 text-slate-500 dark:text-slate-400">{faq.a}</p>}
+                  {isOpen && <p className="pr-6 pb-2 text-sm leading-6 text-brand-500 dark:text-brand-400">{faq.a}</p>}
                 </div>
               )
             })}
@@ -943,7 +943,7 @@ export function SupportView() {
                   key={link.label}
                   type="button"
                   onClick={() => (link.modal ? openModal(link.modal) : openModal('bank'))}
-                  className="flex w-full items-center gap-3 rounded-xl bg-slate-50 px-3.5 py-2.5 text-left text-sm font-medium text-slate-700 transition hover:bg-slate-100 dark:bg-white/5 dark:text-slate-200 dark:hover:bg-white/10"
+                  className="flex w-full items-center gap-3 rounded-xl bg-sand-50 px-3.5 py-2.5 text-left text-sm font-medium text-brand-700 transition hover:bg-brand-50 dark:bg-white/5 dark:text-slate-200 dark:hover:bg-white/10"
                 >
                   <link.icon className="size-4 text-brand-600 dark:text-brand-300" aria-hidden="true" />
                   {link.label}
@@ -956,7 +956,7 @@ export function SupportView() {
               <ShieldCheck className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
               Your account is protected with 256-bit encryption, biometric sign-in and 24/7 fraud monitoring.
             </div>
-            <div className="mt-3 flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
+            <div className="mt-3 flex items-center gap-2 text-xs text-brand-500 dark:text-brand-400">
               <Building2 className="size-4 shrink-0" aria-hidden="true" />
               Heritage Capital, N.A. · Member FDIC
             </div>
@@ -995,7 +995,7 @@ export function DashboardView() {
 export function ViewFooter() {
   const { setChatOpen } = useDashboard()
   return (
-    <footer className="mt-8 flex flex-col items-center justify-between gap-2 border-t border-slate-200 pt-5 text-[11px] text-slate-400 sm:flex-row dark:border-white/10 dark:text-slate-500">
+    <footer className="mt-8 flex flex-col items-center justify-between gap-2 border-t border-brand-100 pt-5 text-[11px] text-brand-400 sm:flex-row dark:border-white/10 dark:text-brand-500">
       <p>© {new Date().getFullYear()} Heritage Capital, N.A. · Member FDIC · Equal Housing Lender</p>
       <button type="button" onClick={() => setChatOpen(true)} className="inline-flex items-center gap-1.5 font-semibold text-brand-600 hover:text-brand-800 dark:text-brand-300 dark:hover:text-white">
         <LifeBuoy className="size-3.5" aria-hidden="true" />
