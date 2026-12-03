@@ -134,19 +134,19 @@ export function Home() {
         <picture className="pointer-events-none absolute inset-0 block" aria-hidden="true">
           <source
             type="image/avif"
-            srcSet="/images/hero-heritage-640.avif 640w, /images/hero-heritage-960.avif 960w, /images/hero-heritage-1342.avif 1342w"
+            srcSet="/images/hero-heritage-v3-640.avif 640w, /images/hero-heritage-v3-960.avif 960w, /images/hero-heritage-v3-1342.avif 1342w, /images/hero-heritage-v3-1920.avif 1920w, /images/hero-heritage-v3-2560.avif 2560w"
             sizes="100vw"
           />
           <source
             type="image/webp"
-            srcSet="/images/hero-heritage-640.webp 640w, /images/hero-heritage-960.webp 960w, /images/hero-heritage-1342.webp 1342w"
+            srcSet="/images/hero-heritage-v3-640.webp 640w, /images/hero-heritage-v3-960.webp 960w, /images/hero-heritage-v3-1342.webp 1342w, /images/hero-heritage-v3-1920.webp 1920w, /images/hero-heritage-v3-2560.webp 2560w"
             sizes="100vw"
           />
           <img
-            src="/images/hero-heritage-960.webp"
+            src="/images/hero-heritage-v3-1920.webp"
             alt=""
-            width={1342}
-            height={1006}
+            width={2560}
+            height={1434}
             fetchPriority="high"
             decoding="async"
             className="h-full w-full object-cover object-center opacity-90 contrast-[1.08] brightness-[1.03] saturate-[1.06]"
@@ -252,9 +252,41 @@ export function Home() {
               {t('actions.findYourFit')}
             </Button>
           </div>
-          <div className="mt-10 grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-            {services.map((service) => (
-              <ServiceCard key={service.title} {...service} />
+          <div className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="relative min-h-[340px] overflow-hidden rounded-[2rem] bg-brand-950 sm:col-span-2 lg:col-span-1 lg:row-span-2">
+              <picture className="pointer-events-none absolute inset-0 block" aria-hidden="true">
+                <source
+                  type="image/avif"
+                  srcSet="/images/services-heritage-480.avif 480w, /images/services-heritage-720.avif 720w, /images/services-heritage-1080.avif 1080w, /images/services-heritage-1440.avif 1440w"
+                  sizes="(min-width: 1024px) 33vw, 100vw"
+                />
+                <source
+                  type="image/webp"
+                  srcSet="/images/services-heritage-480.webp 480w, /images/services-heritage-720.webp 720w, /images/services-heritage-1080.webp 1080w, /images/services-heritage-1440.webp 1440w"
+                  sizes="(min-width: 1024px) 33vw, 100vw"
+                />
+                <img
+                  src="/images/services-heritage-1080.webp"
+                  alt=""
+                  width={5158}
+                  height={3430}
+                  loading="lazy"
+                  decoding="async"
+                  className="absolute inset-0 h-full w-full object-cover object-center"
+                />
+              </picture>
+              <div
+                className="pointer-events-none absolute inset-0 bg-gradient-to-t from-brand-950/80 via-brand-950/10 to-transparent"
+                aria-hidden="true"
+              />
+              <div className="absolute top-6 left-6 rounded-full border border-white/20 bg-white/10 px-4 py-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-white backdrop-blur-md">
+                Heritage Capital
+              </div>
+            </div>
+            {services.map((service, index) => (
+              <div key={service.title} className={index === services.length - 1 ? 'sm:col-span-2 lg:col-span-3' : ''}>
+                <ServiceCard {...service} />
+              </div>
             ))}
           </div>
         </div>
@@ -381,11 +413,52 @@ export function Home() {
       </section>
 
       <section className="container-page py-20 sm:py-24">
-        <SectionHeading
-          eyebrow={t('home.contactEyebrow')}
-          title={t('home.contactTitle')}
-          description={t('home.contactDesc')}
-        />
+        <div className="relative overflow-hidden rounded-[2rem] bg-brand-950 text-white">
+          <picture className="pointer-events-none absolute inset-0 block" aria-hidden="true">
+            <source
+              type="image/avif"
+              srcSet="/images/contact-heritage-640.avif 640w, /images/contact-heritage-960.avif 960w, /images/contact-heritage-1342.avif 1342w, /images/contact-heritage-1920.avif 1920w, /images/contact-heritage-2560.avif 2560w"
+              sizes="(min-width: 1280px) 1152px, 100vw"
+            />
+            <source
+              type="image/webp"
+              srcSet="/images/contact-heritage-640.webp 640w, /images/contact-heritage-960.webp 960w, /images/contact-heritage-1342.webp 1342w, /images/contact-heritage-1920.webp 1920w, /images/contact-heritage-2560.webp 2560w"
+              sizes="(min-width: 1280px) 1152px, 100vw"
+            />
+            <img
+              src="/images/contact-heritage-1920.webp"
+              alt=""
+              width={6067}
+              height={3467}
+              loading="lazy"
+              decoding="async"
+              className="absolute inset-0 h-full w-full object-cover object-center"
+            />
+          </picture>
+          <div
+            className="pointer-events-none absolute inset-0 bg-gradient-to-r from-brand-950/95 via-brand-950/55 to-brand-950/10"
+            aria-hidden="true"
+          />
+          <div className="relative grid gap-8 p-10 sm:p-12 lg:grid-cols-[1fr_auto] lg:items-end">
+            <div>
+              <p className="eyebrow text-gold-300">{t('home.contactEyebrow')}</p>
+              <h2 className="mt-3 max-w-2xl text-3xl leading-tight font-semibold sm:text-4xl">
+                {t('home.contactTitle')}
+              </h2>
+              <p className="mt-4 max-w-2xl text-base leading-7 text-brand-100">
+                {t('home.contactDesc')}
+              </p>
+            </div>
+            <Button
+              to="/contact"
+              variant="light"
+              className="justify-self-start lg:justify-self-end"
+              showArrow
+            >
+              {t('actions.talkSpecialist')}
+            </Button>
+          </div>
+        </div>
         <div className="mt-10 grid gap-5 md:grid-cols-3">
           <div className="surface-card p-6">
             <Clock3 className="size-6 text-brand-600" aria-hidden="true" />
