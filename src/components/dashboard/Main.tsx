@@ -22,7 +22,8 @@ import {
 } from 'lucide-react'
 import { useDashboard } from './context'
 import type { CardRecord, Transaction } from './context'
-import { cn, Donut, Sparkline, ZelleMark } from './ui'
+import { Donut, Sparkline, ZelleMark } from './ui'
+import { cn } from './utils'
 import { AccountStatistics, RecentTransactions } from './Widgets'
 
 type MonthBucket = {

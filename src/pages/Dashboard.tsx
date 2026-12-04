@@ -124,6 +124,8 @@ export function Dashboard() {
   const [chatOpen, setChatOpen] = useState(false)
   const [chatMessages, setChatMessages] = useState<ChatMessage[]>(initialChat)
 
+  const resolvedDisplayName = displayName || (session?.email ? displayNameFromEmail(session.email) : 'Member')
+
   const toastTimer = useRef<number | null>(null)
   const replyTimers = useRef<number[]>([])
 
@@ -138,10 +140,7 @@ export function Dashboard() {
 
   useEffect(() => {
     const memberEmail = session?.email?.trim().toLowerCase()
-    if (!memberEmail) {
-      setDisplayName('Member')
-      return
-    }
+    if (!memberEmail) return
 
     let active = true
     Promise.all([
@@ -151,7 +150,11 @@ export function Dashboard() {
     ]).then(([status, investments, memberTransactions]) => {
       if (!active) return
 
-      setDisplayName((current) => current || status.name.trim() || displayNameFromEmail(memberEmail))
+      const memberName = status.name.trim() || displayNameFromEmail(memberEmail)
+      setDisplayName((current) => current || memberName)
+      setCards((current) =>
+        current.map((card) => (card.holder ? card : { ...card, holder: memberName.toUpperCase() })),
+      )
       setEmail((current) => (status.email ? status.email : current))
       setAccountNumber(status.accountNumber ?? '')
       setRoutingNumber(status.routingNumber ?? '')
@@ -195,16 +198,10 @@ export function Dashboard() {
   }, [session?.email])
 
   useEffect(() => {
-    if (!displayName) return
-    setCards((current) =>
-      current.map((card) => (card.holder ? card : { ...card, holder: displayName.toUpperCase() })),
-    )
-  }, [displayName])
-
-  useEffect(() => {
+    const replyTimersAtMount = replyTimers.current
     return () => {
       if (toastTimer.current) window.clearTimeout(toastTimer.current)
-      replyTimers.current.forEach((timer) => window.clearTimeout(timer))
+      replyTimersAtMount.forEach((timer) => window.clearTimeout(timer))
       document.documentElement.classList.remove('dark')
     }
   }, [])
@@ -311,7 +308,7 @@ export function Dashboard() {
     const card: CardRecord = {
       id: makeId(),
       label: `Virtual card ${cards.length + 1}`,
-      holder: displayName.toUpperCase(),
+      holder: resolvedDisplayName.toUpperCase(),
       number,
       expiry,
       frozen: false,
@@ -394,7 +391,7 @@ export function Dashboard() {
     replyTimers.current.push(timer)
   }
 
-  const initials = displayName
+  const initials = resolvedDisplayName
     .split(/\s+/)
     .map((word) => word[0])
     .join('')
@@ -407,7 +404,7 @@ export function Dashboard() {
   return (
     <DashboardContext.Provider
       value={{
-        displayName,
+        displayName: resolvedDisplayName,
         email,
         initials,
         accountMasked: accountNumber ? `•••• ${accountNumber.slice(-4)}` : '•••• ————',

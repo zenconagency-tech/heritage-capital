@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
   ArrowLeftRight,
@@ -25,7 +25,8 @@ import { Logo } from '../Logo'
 import { useAuth } from '../../context/authStore'
 import { useDashboard } from './context'
 import type { ViewKey } from './context'
-import { cn, useClickOutside, ZelleMark } from './ui'
+import { ZelleMark } from './ui'
+import { cn, useClickOutside } from './utils'
 
 const itemBase =
   'relative flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors'
@@ -40,19 +41,18 @@ function ActiveBar({ show }: { show: boolean }) {
 export function Sidebar({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { activeView, navigate, setChatOpen, displayName, email, initials } = useDashboard()
   const [transfersOpen, setTransfersOpen] = useState(true)
+  const [lastActiveView, setLastActiveView] = useState(activeView)
+  const transfersActive = activeView === 'transfers' || activeView === 'zelle' || activeView === 'international'
 
-  useEffect(() => {
-    if (activeView === 'transfers' || activeView === 'zelle' || activeView === 'international') {
-      setTransfersOpen(true)
-    }
-  }, [activeView])
+  if (activeView !== lastActiveView) {
+    setLastActiveView(activeView)
+    if (transfersActive) setTransfersOpen(true)
+  }
 
   const go = (view: ViewKey) => {
     navigate(view)
     onClose()
   }
-
-  const transfersActive = activeView === 'transfers' || activeView === 'zelle' || activeView === 'international'
 
   return (
     <>

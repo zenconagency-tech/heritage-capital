@@ -1,7 +1,8 @@
+import { useEffect, useState } from 'react'
 import { ArrowDownLeft, ArrowUpRight, Headset, LifeBuoy, MessageCircle } from 'lucide-react'
 import { useDashboard } from './context'
 import type { Transaction } from './context'
-import { cn } from './ui'
+import { cn } from './utils'
 
 function TransactionIcon({ transaction }: { transaction: Transaction }) {
   const credit = transaction.type === 'credit'
@@ -78,7 +79,13 @@ export function RecentTransactions() {
 export function AccountStatistics() {
   const { transactions, money } = useDashboard()
   const limit = 50000
-  const now = Date.now()
+  const [now, setNow] = useState(Date.now)
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 60_000)
+    return () => window.clearInterval(timer)
+  }, [])
+
   const dailyVolume = transactions
     .filter((transaction) => now - new Date(transaction.date).getTime() < 24 * 60 * 60 * 1000)
     .reduce((sum, transaction) => sum + transaction.amount, 0)

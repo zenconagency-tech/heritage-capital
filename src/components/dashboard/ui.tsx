@@ -2,22 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { CheckCircle2, Loader2, Wallet, X } from 'lucide-react'
-
-export function cn(...parts: Array<string | false | null | undefined>) {
-  return parts.filter(Boolean).join(' ')
-}
-
-export function useClickOutside<T extends HTMLElement>(onOutside: () => void) {
-  const ref = useRef<T>(null)
-  useEffect(() => {
-    const handler = (event: MouseEvent) => {
-      if (ref.current && !ref.current.contains(event.target as Node)) onOutside()
-    }
-    document.addEventListener('mousedown', handler)
-    return () => document.removeEventListener('mousedown', handler)
-  }, [onOutside])
-  return ref
-}
+import { cn } from './utils'
 
 export function Sparkline({
   data,
@@ -68,7 +53,10 @@ export function Donut({
   const radius = (size - thickness) / 2
   const circumference = 2 * Math.PI * radius
   const total = segments.reduce((sum, segment) => sum + segment.value, 0) || 1
-  let offset = 0
+  const segmentLengths = segments.map((segment) => (segment.value / total) * circumference)
+  const segmentOffsets = segmentLengths.map((_, index) =>
+    segmentLengths.slice(0, index).reduce((sum, length) => sum + length, 0),
+  )
 
   return (
     <div className="relative grid place-items-center" style={{ width: size, height: size }}>
@@ -83,9 +71,9 @@ export function Donut({
         />
         <g transform={`rotate(-90 ${size / 2} ${size / 2})`}>
           {segments.map((segment, index) => {
-            const length = (segment.value / total) * circumference
+            const length = segmentLengths[index]
             const dash = `${Math.max(0, length - 3)} ${circumference - Math.max(0, length - 3)}`
-            const circle = (
+            return (
               <circle
                 key={index}
                 cx={size / 2}
@@ -95,12 +83,10 @@ export function Donut({
                 stroke={segment.color}
                 strokeWidth={thickness}
                 strokeDasharray={dash}
-                strokeDashoffset={-offset}
+                strokeDashoffset={-segmentOffsets[index]}
                 strokeLinecap="round"
               />
             )
-            offset += length
-            return circle
           })}
         </g>
       </svg>
@@ -224,7 +210,11 @@ const accentStyles: Record<NonNullable<FormModalProps['accent']>, string> = {
   zelle: 'bg-[#6D1ED4]/10 text-[#6D1ED4] dark:bg-[#6D1ED4]/25 dark:text-white',
 }
 
-export function FormModal({
+export function FormModal(props: FormModalProps) {
+  return <FormModalContent key={props.open ? 'open' : 'closed'} {...props} />
+}
+
+function FormModalContent({
   open,
   onClose,
   title,
@@ -244,14 +234,6 @@ export function FormModal({
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [phase, setPhase] = useState<'form' | 'processing' | 'success'>('form')
   const timer = useRef<number | null>(null)
-
-  useEffect(() => {
-    if (open) {
-      setValues(initialValues)
-      setErrors({})
-      setPhase('form')
-    }
-  }, [open])
 
   useEffect(() => {
     return () => {

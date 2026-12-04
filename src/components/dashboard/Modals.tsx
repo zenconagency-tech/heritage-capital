@@ -14,7 +14,8 @@ import {
   X,
 } from 'lucide-react'
 import { useDashboard } from './context'
-import { cn, FormModal, Modal, ZelleMark } from './ui'
+import { FormModal, Modal, ZelleMark } from './ui'
+import { cn } from './utils'
 
 type Errors = Record<string, string>
 
@@ -316,10 +317,12 @@ function CopyRow({ label, value, onCopy, copied }: { label: string; value: strin
 function BankDetailsModal() {
   const { modal, closeModal, displayName, accountNumber, routingNumber } = useDashboard()
   const [copied, setCopied] = useState<string | null>(null)
+  const [lastModal, setLastModal] = useState(modal)
 
-  useEffect(() => {
-    if (modal !== 'bank') setCopied(null)
-  }, [modal])
+  if (modal !== lastModal) {
+    setLastModal(modal)
+    if (modal !== 'bank' && copied !== null) setCopied(null)
+  }
 
   const copy = (key: string, value: string) => {
     void navigator.clipboard.writeText(value)

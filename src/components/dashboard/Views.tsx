@@ -28,8 +28,11 @@ import {
 } from 'lucide-react'
 import { useDashboard } from './context'
 import type { CardRecord, LoanApplication } from './context'
-import { cn, ProgressBar, ZelleMark } from './ui'
+import { ProgressBar, ZelleMark } from './ui'
+import { cn } from './utils'
 import { DashboardHome, VirtualCard } from './Main'
+
+const currentYear = new Date().getFullYear()
 
 const inputClass =
   'mt-2 w-full rounded-xl border border-brand-100 bg-white px-4 py-3 text-sm text-brand-950 outline-none transition placeholder:text-brand-400 focus:border-brand-500 focus:ring-2 focus:ring-brand-200 dark:border-white/10 dark:bg-white/5 dark:text-white dark:placeholder:text-brand-500 dark:focus:border-brand-400 dark:focus:ring-brand-500/30'
@@ -996,7 +999,7 @@ export function ViewFooter() {
   const { setChatOpen } = useDashboard()
   return (
     <footer className="mt-8 flex flex-col items-center justify-between gap-2 border-t border-brand-100 pt-5 text-[11px] text-brand-400 sm:flex-row dark:border-white/10 dark:text-brand-500">
-      <p>© {new Date().getFullYear()} Heritage Capital, N.A. · Member FDIC · Equal Housing Lender</p>
+      <p>© {currentYear} Heritage Capital, N.A. · Member FDIC · Equal Housing Lender</p>
       <button type="button" onClick={() => setChatOpen(true)} className="inline-flex items-center gap-1.5 font-semibold text-brand-600 hover:text-brand-800 dark:text-brand-300 dark:hover:text-white">
         <LifeBuoy className="size-3.5" aria-hidden="true" />
         Need help? Chat with us
