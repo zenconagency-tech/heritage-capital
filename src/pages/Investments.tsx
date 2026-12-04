@@ -8,6 +8,7 @@ import { PageHero } from '../components/PageHero'
 import { PortfolioSummary } from '../components/PortfolioSummary'
 import { SectionHeading } from '../components/SectionHeading'
 import { investmentClasses } from '../data/investments'
+import { pageHeroes } from '../data/pageHeroes'
 
 export function Investments() {
   const { t } = useTranslation()
@@ -15,15 +16,16 @@ export function Investments() {
   return (
     <>
       <PageHero
+        image={pageHeroes.investments}
         eyebrow={t('invest.eyebrow')}
         title={t('invest.title')}
         description={t('invest.desc')}
         crumb={t('invest.eyebrow')}
       >
-        <Button to="/contact" showArrow>
+        <Button to="/contact" variant="light" showArrow>
           {t('actions.talkSpecialist')}
         </Button>
-        <Button to="/currencies" variant="secondary">
+        <Button to="/currencies" variant="onImage">
           {t('nav.currencies')}
         </Button>
       </PageHero>

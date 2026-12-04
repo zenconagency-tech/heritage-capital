@@ -7,6 +7,7 @@ import { SectionHeading } from '../components/SectionHeading'
 import { useContent } from '../context/contentStore'
 import { faqs } from '../data/site'
 import { submitContact } from '../services/contact'
+import { pageHeroes } from '../data/pageHeroes'
 
 type Status = 'idle' | 'submitting' | 'success' | 'error'
 
@@ -41,6 +42,7 @@ export function Contact() {
   return (
     <>
       <PageHero
+        image={pageHeroes.contact}
         eyebrow="Contact"
         title="We're here when it matters."
         description="Ask a question, open an account, or talk through a financial decision with someone who will actually listen."
@@ -48,7 +50,7 @@ export function Contact() {
       >
         <a
           href={contactInfo.phoneHref}
-          className="inline-flex items-center gap-2 rounded-full bg-brand-950 px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-brand-800"
+          className="inline-flex items-center gap-2 rounded-full bg-gold-300 px-5 py-3 text-sm font-semibold text-brand-950 shadow-card transition-colors hover:bg-gold-200"
         >
           <Phone className="size-4" aria-hidden="true" />
           {contactInfo.phone}

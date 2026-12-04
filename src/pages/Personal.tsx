@@ -7,21 +7,23 @@ import { RateTable } from '../components/RateTable'
 import { SectionHeading } from '../components/SectionHeading'
 import { useContent } from '../context/contentStore'
 import { personalFeatures } from '../data/site'
+import { pageHeroes } from '../data/pageHeroes'
 
 export function Personal() {
   const { personalProducts } = useContent()
   return (
     <>
       <PageHero
+        image={pageHeroes.personal}
         eyebrow="Personal banking"
         title="Everyday banking, thoughtfully built."
         description="Accounts with clear terms, useful tools, and support that treats you like a person—not a transaction."
         crumb="Personal"
       >
-        <Button to="/contact" showArrow>
+        <Button to="/contact" variant="light" showArrow>
           Open an account
         </Button>
-        <Button to="/about" variant="secondary">
+        <Button to="/about" variant="onImage">
           Why Heritage Capital
         </Button>
       </PageHero>

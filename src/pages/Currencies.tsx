@@ -5,6 +5,7 @@ import { PageHero } from '../components/PageHero'
 import { SectionHeading } from '../components/SectionHeading'
 import { useCurrency } from '../context/currencyStore'
 import { currencies } from '../data/currencies'
+import { pageHeroes } from '../data/pageHeroes'
 
 const balancesUsd = [
   { code: 'USD', amountUsd: 24580.32 },
@@ -14,7 +15,6 @@ const balancesUsd = [
   { code: 'CHF', amountUsd: 2480.75 },
   { code: 'CAD', amountUsd: 5120.4 },
   { code: 'AUD', amountUsd: 4380.9 },
-  { code: 'NGN', amountUsd: 1840000 },
   { code: 'BTC', amountUsd: 0.38 },
 ] as const
 
@@ -25,6 +25,7 @@ export function Currencies() {
   return (
     <>
       <PageHero
+        image={pageHeroes.currencies}
         eyebrow={t('currency.eyebrow')}
         title={t('currency.title')}
         description={t('currency.desc')}

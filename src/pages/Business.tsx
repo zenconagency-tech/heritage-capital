@@ -6,21 +6,23 @@ import { ProductGrid } from '../components/ProductGrid'
 import { SectionHeading } from '../components/SectionHeading'
 import { useContent } from '../context/contentStore'
 import { businessFeatures } from '../data/site'
+import { pageHeroes } from '../data/pageHeroes'
 
 export function Business() {
   const { businessProducts } = useContent()
   return (
     <>
       <PageHero
+        image={pageHeroes.business}
         eyebrow="Business banking"
         title="Banking built for the work you're building."
         description="Accounts, payments, and credit that help local businesses manage today and plan for what's next."
         crumb="Business"
       >
-        <Button to="/contact" showArrow>
+        <Button to="/contact" variant="light" showArrow>
           Talk to a specialist
         </Button>
-        <Button to="/loans" variant="secondary">
+        <Button to="/loans" variant="onImage">
           Explore business loans
         </Button>
       </PageHero>

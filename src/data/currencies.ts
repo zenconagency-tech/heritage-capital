@@ -6,7 +6,6 @@ export const currencies = [
   { code: 'CHF', name: 'Swiss Franc', symbol: 'CHF', usdPerUnit: 1.1284, decimals: 2, locale: 'de-CH' },
   { code: 'CAD', name: 'Canadian Dollar', symbol: 'C$', usdPerUnit: 0.7342, decimals: 2, locale: 'en-CA' },
   { code: 'AUD', name: 'Australian Dollar', symbol: 'A$', usdPerUnit: 0.6628, decimals: 2, locale: 'en-AU' },
-  { code: 'NGN', name: 'Nigerian Naira', symbol: '₦', usdPerUnit: 0.00066, decimals: 2, locale: 'en-NG' },
   { code: 'BTC', name: 'Bitcoin', symbol: '₿', usdPerUnit: 68420.5, decimals: 6, locale: 'en-US' },
 ] as const
 

@@ -9,6 +9,7 @@ import { SectionHeading } from '../components/SectionHeading'
 import { useContent } from '../context/contentStore'
 import { responsibleLending } from '../data/site'
 import type { FeatureItem } from '../data/site'
+import { pageHeroes } from '../data/pageHeroes'
 
 const applicationSteps: FeatureItem[] = [
   {
@@ -33,15 +34,16 @@ export function Loans() {
   return (
     <>
       <PageHero
+        image={pageHeroes.loans}
         eyebrow="Lending"
         title="Borrow with clarity. Repay with confidence."
         description="Personal, auto, and home loans with transparent terms, fair review, and a human guide at every step."
         crumb="Lending"
       >
-        <Button to="/contact" showArrow>
+        <Button to="/contact" variant="light" showArrow>
           Prequalify now
         </Button>
-        <Button to="/personal" variant="secondary">
+        <Button to="/personal" variant="onImage">
           Explore accounts
         </Button>
       </PageHero>

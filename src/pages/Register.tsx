@@ -5,6 +5,7 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { PageHero } from '../components/PageHero'
 import { accountTypeOptions, registerMember } from '../services/auth'
 import type { AccountType } from '../services/auth'
+import { pageHeroes } from '../data/pageHeroes'
 
 export function Register() {
   const [searchParams] = useSearchParams()
@@ -48,6 +49,7 @@ export function Register() {
   return (
     <>
       <PageHero
+        image={pageHeroes.openAccount}
         eyebrow="Open an account"
         title="Create your Heritage Capital account."
         description="Choose your account type and submit your application. We'll review it and you'll be able to sign in once approved."

@@ -5,6 +5,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { PageHero } from '../components/PageHero'
 import { useAuth } from '../context/authStore'
 import { loginMember } from '../services/auth'
+import { pageHeroes } from '../data/pageHeroes'
 
 export function Login() {
   const { signIn } = useAuth()
@@ -39,6 +40,7 @@ export function Login() {
   return (
     <>
       <PageHero
+        image={pageHeroes.signIn}
         eyebrow="Member access"
         title="Sign in to Heritage Capital."
         description="Access your accounts, cards, and messages in one secure place."

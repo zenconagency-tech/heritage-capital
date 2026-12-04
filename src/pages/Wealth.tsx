@@ -7,21 +7,23 @@ import { ProductGrid } from '../components/ProductGrid'
 import { SectionHeading } from '../components/SectionHeading'
 import { useContent } from '../context/contentStore'
 import { wealthProcess } from '../data/site'
+import { pageHeroes } from '../data/pageHeroes'
 
 export function Wealth() {
   const { wealthServices } = useContent()
   return (
     <>
       <PageHero
+        image={pageHeroes.wealth}
         eyebrow="Wealth & retirement"
         title="A plan for the life you're creating."
         description="Thoughtful guidance, diversified investments, and regular check-ins that keep your long-term goals in view."
         crumb="Wealth"
       >
-        <Button to="/contact" showArrow>
+        <Button to="/contact" variant="light" showArrow>
           Schedule a conversation
         </Button>
-        <Button to="/about" variant="secondary">
+        <Button to="/about" variant="onImage">
           Our approach
         </Button>
       </PageHero>

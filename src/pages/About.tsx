@@ -4,6 +4,7 @@ import { FeatureGrid } from '../components/FeatureGrid'
 import { PageHero } from '../components/PageHero'
 import { SectionHeading } from '../components/SectionHeading'
 import { principles, stats } from '../data/site'
+import { pageHeroes } from '../data/pageHeroes'
 
 const milestones = [
   {
@@ -27,15 +28,16 @@ export function About() {
   return (
     <>
       <PageHero
+        image={pageHeroes.about}
         eyebrow="About us"
         title="A bank shaped by the people it serves."
         description="Heritage Capital was built on a simple belief: financial institutions should be steady, clear, and genuinely useful to the communities they call home."
         crumb="About"
       >
-        <Button to="/contact" showArrow>
+        <Button to="/contact" variant="light" showArrow>
           Talk with us
         </Button>
-        <Button to="/personal" variant="secondary">
+        <Button to="/personal" variant="onImage">
           Explore accounts
         </Button>
       </PageHero>
