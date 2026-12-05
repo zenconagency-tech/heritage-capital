@@ -347,6 +347,54 @@ export async function updateMemberCard({
   }
 }
 
+export type MemberDepositReceipt = {
+  ok: boolean
+  balance: number
+  transaction: {
+    id: string
+    name: string
+    type: 'credit' | 'debit'
+    amount: number
+    dateTime: string
+    category: string
+    affectsBalance?: boolean
+    fundingSource?: string
+  } | null
+}
+
+export async function depositMember({
+  email,
+  amountUsd,
+  source,
+}: {
+  email: string
+  amountUsd: number
+  source: string
+}): Promise<{ data: MemberDepositReceipt | null; error: { status: number; message: string } | null }> {
+  try {
+    const response = await fetch('/api/members/deposit', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify({ email, amountUsd, source }),
+    })
+    const contentType = response.headers.get('content-type') ?? ''
+    const data = contentType.includes('application/json') ? await response.json().catch(() => null) : null
+    if (!response.ok) {
+      const message =
+        data && typeof data === 'object' && 'error' in data
+          ? String((data as { error: unknown }).error)
+          : `Deposit failed (${response.status})`
+      return { data: null, error: { status: response.status, message } }
+    }
+    if (!data || typeof data !== 'object') {
+      return { data: null, error: { status: 0, message: 'Backend unavailable.' } }
+    }
+    return { data: data as MemberDepositReceipt, error: null }
+  } catch {
+    return { data: null, error: { status: 0, message: 'Network error.' } }
+  }
+}
+
 export type CryptoSendInput = {
   email: string
   investmentId: string

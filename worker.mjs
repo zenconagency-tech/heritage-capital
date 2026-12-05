@@ -1004,6 +1004,47 @@ async function handleMemberCardUpdate(supabase, id, body) {
   return json(200, { card: cardRow(data) })
 }
 
+// --- Member deposit (public write for the dashboard "Add money" flow) --------
+// A deposit is a single successful credit transaction that affects the balance.
+async function handleMemberDeposit(supabase, body) {
+  const notConfigured = requireBackend(supabase)
+  if (notConfigured) return notConfigured
+
+  const email = String(body?.email ?? '').trim().toLowerCase()
+  const source = trim(body?.source, 80) || 'Bank transfer'
+  const amountUsd = Number(body?.amountUsd)
+
+  if (!isEmail(email)) return json(400, { error: 'A valid member email is required.' })
+  if (!Number.isFinite(amountUsd) || amountUsd <= 0) {
+    return json(400, { error: 'Enter an amount greater than zero.' })
+  }
+  if (amountUsd > 250000) return json(400, { error: 'Single deposits are limited to $250,000.' })
+
+  const { data: transaction, error } = await supabase
+    .from('transactions')
+    .insert({
+      member_email: email,
+      name: source,
+      datetime: new Date().toISOString(),
+      type: 'credit',
+      status: 'successful',
+      amount: roundUsd(amountUsd),
+      category: 'Deposit',
+      affects_balance: true,
+      funding_source: 'external',
+    })
+    .select()
+    .maybeSingle()
+  if (error) return json(400, { error: error.message })
+
+  const balance = await handleMemberBalance(supabase, email)
+  return json(200, {
+    ok: true,
+    transaction: transaction ? transactionRow(transaction) : null,
+    balance: balance ?? 0,
+  })
+}
+
 // --- Member status (public read for the dashboard) ---------------------------
 // Balance is derived from the member's successful transaction records written
 // by the admin. There is no separately stored balance, so each admin credit or
@@ -1353,6 +1394,9 @@ async function handleApi(request, env, url) {
   }
   if (url.pathname === '/api/members/crypto/trade' && method === 'POST') {
     return handleMemberCryptoTrade(supabase, body)
+  }
+  if (url.pathname === '/api/members/deposit' && method === 'POST') {
+    return handleMemberDeposit(supabase, body)
   }
   if (url.pathname === '/api/members/status' && method === 'GET') {
     const email = String(url.searchParams.get('email') ?? '').trim().toLowerCase()

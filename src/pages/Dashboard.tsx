@@ -36,6 +36,7 @@ import {
   applyMemberCard,
   defaultCardSettings,
   defaultCryptoSettings,
+  depositMember,
   fetchCardSettings,
   fetchCryptoSettings,
   fetchMemberCards,
@@ -272,10 +273,38 @@ export function Dashboard() {
     showToast(`${money(amount)} sent to ${recipient}`)
   }
 
-  const addMoney = ({ amount, source }: AddMoneyInput) => {
+  const addMoney = async ({ amount, source }: AddMoneyInput) => {
+    const memberEmail = (session?.email ?? email).trim().toLowerCase()
+    if (!memberEmail) {
+      setFiat((current) => current + amount)
+      addTransaction({ name: source, category: 'Deposit', amount, type: 'credit' })
+      pushNotification('Funds added', `${money(amount)} was added from ${source}.`)
+      showToast(`${money(amount)} added to your balance`)
+      return
+    }
+
+    const previous = fiat
+    const depositLabel = source.trim() || 'Bank transfer'
     setFiat((current) => current + amount)
-    addTransaction({ name: source, category: 'Deposit', amount, type: 'credit' })
-    pushNotification('Funds added', `${money(amount)} was added from ${source}.`)
+    addTransaction({ name: depositLabel, category: 'Deposit', amount, type: 'credit' })
+
+    const result = await depositMember({ email: memberEmail, amountUsd: amount, source: depositLabel })
+    if (result.data?.balance !== undefined) {
+      setFiat(result.data.balance)
+      pushNotification('Funds added', `${money(amount)} was added from ${depositLabel}.`)
+      showToast(`${money(amount)} added to your balance`)
+      return
+    }
+    if (result.error && (result.error.status !== 0 || !import.meta.env.DEV)) {
+      setFiat(previous)
+      setTransactions((current) =>
+        current.filter((transaction) => transaction.category !== 'Deposit' || transaction.name !== depositLabel || transaction.amount !== amount),
+      )
+      showToast(result.error.message)
+      return
+    }
+
+    pushNotification('Funds added', `${money(amount)} was added from ${depositLabel}.`)
     showToast(`${money(amount)} added to your balance`)
   }
 

@@ -961,6 +961,53 @@ async function handleMemberCardUpdate(id, body) {
   return { response: json(200, { card: cardRow(data) }) }
 }
 
+// --- Member deposit (public write for the dashboard "Add money" flow) --------
+// A deposit is a single successful credit transaction that affects the balance.
+async function handleMemberDeposit(body) {
+  const notConfigured = requireBackend()
+  if (notConfigured) return { error: notConfigured }
+
+  const email = String(body?.email ?? '').trim().toLowerCase()
+  const source = String(body?.source ?? '').trim().slice(0, 80) || 'Bank transfer'
+  const amountUsd = Number(body?.amountUsd)
+
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    return { error: json(400, { error: 'A valid member email is required.' }) }
+  }
+  if (!Number.isFinite(amountUsd) || amountUsd <= 0) {
+    return { error: json(400, { error: 'Enter an amount greater than zero.' }) }
+  }
+  if (amountUsd > 250000) {
+    return { error: json(400, { error: 'Single deposits are limited to $250,000.' }) }
+  }
+
+  const { data: transaction, error } = await supabase
+    .from('transactions')
+    .insert({
+      member_email: email,
+      name: source,
+      datetime: new Date().toISOString(),
+      type: 'credit',
+      status: 'successful',
+      amount: roundUsd(amountUsd),
+      category: 'Deposit',
+      affects_balance: true,
+      funding_source: 'external',
+    })
+    .select()
+    .maybeSingle()
+  if (error) return { error: json(400, { error: error.message }) }
+
+  const balance = await handleMemberBalance(email)
+  return {
+    response: json(200, {
+      ok: true,
+      transaction: transaction ? transactionRow(transaction) : null,
+      balance: balance ?? 0,
+    }),
+  }
+}
+
 // --- Member status (public read for the dashboard) ---------------------------
 // Balance is derived from the member's successful transaction records written
 // by the admin, matching the Worker implementation.
@@ -1368,6 +1415,10 @@ export default async function handler(request) {
   }
   if (route === 'members/crypto/trade' && method === 'POST') {
     const result = await handleMemberCryptoTrade(body)
+    return result.error ?? result.response
+  }
+  if (route === 'members/deposit' && method === 'POST') {
+    const result = await handleMemberDeposit(body)
     return result.error ?? result.response
   }
   if (route === 'members/status' && method === 'GET') {
