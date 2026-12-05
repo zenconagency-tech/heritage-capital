@@ -69,7 +69,45 @@ export type MemberInvestment = {
   name: string
   units: number
   valueUsd: number
+  network: string
+  receiveAddress: string
+  receiveMemo: string
 }
+
+const devSampleHoldings: MemberInvestment[] = [
+  {
+    id: 'demo-btc',
+    symbol: 'BTC',
+    name: 'Bitcoin',
+    units: 0.25,
+    valueUsd: 17250,
+    network: 'Bitcoin',
+    receiveAddress: 'bc1qheritagecapitaldemo0wallet0address0x9',
+    receiveMemo: '',
+  },
+  {
+    id: 'demo-eth',
+    symbol: 'ETH',
+    name: 'Ethereum',
+    units: 2.4,
+    valueUsd: 8640,
+    network: 'Ethereum (ERC-20)',
+    receiveAddress: '0x8f3Cf7ad23Cd3CaDbD9735AFf958023239c6A063',
+    receiveMemo: '',
+  },
+  {
+    id: 'demo-usdc',
+    symbol: 'USDC',
+    name: 'USD Coin',
+    units: 1500,
+    valueUsd: 1500,
+    network: 'Ethereum (ERC-20)',
+    receiveAddress: '0x4B20993Bc481177ec7E8f571ceCaE8A9e22C02db',
+    receiveMemo: 'Heritage Capital',
+  },
+]
+
+const devFallbackHoldings = () => (import.meta.env.DEV ? devSampleHoldings : [])
 
 // Fetch the holdings for a signed-in member. Returns an empty list when the
 // backend is unavailable or the member has no investments yet.
@@ -79,13 +117,101 @@ export async function fetchMemberInvestments(email: string): Promise<MemberInves
     const response = await fetch(`/api/members/investments?email=${encodeURIComponent(email)}`, {
       headers: { Accept: 'application/json' },
     })
-    if (!response.ok) return []
+    if (!response.ok) return devFallbackHoldings()
     const contentType = response.headers.get('content-type') ?? ''
-    if (!contentType.includes('application/json')) return []
+    if (!contentType.includes('application/json')) return devFallbackHoldings()
     const data = (await response.json()) as { investments?: MemberInvestment[] }
-    return Array.isArray(data.investments) ? data.investments : []
+    return Array.isArray(data.investments) ? data.investments : devFallbackHoldings()
   } catch {
-    return []
+    return devFallbackHoldings()
+  }
+}
+
+export type CryptoSettings = {
+  sendEnabled: boolean
+  receiveEnabled: boolean
+  minSendUsd: number
+  confirmationNote: string
+}
+
+export const defaultCryptoSettings: CryptoSettings = {
+  sendEnabled: true,
+  receiveEnabled: true,
+  minSendUsd: 10,
+  confirmationNote: 'Only send supported assets on the stated network. Blockchain transfers are irreversible.',
+}
+
+export async function fetchCryptoSettings(): Promise<CryptoSettings> {
+  try {
+    const response = await fetch('/api/crypto/settings', { headers: { Accept: 'application/json' } })
+    if (!response.ok) return defaultCryptoSettings
+    const contentType = response.headers.get('content-type') ?? ''
+    if (!contentType.includes('application/json')) return defaultCryptoSettings
+    const data = (await response.json()) as { settings?: Partial<CryptoSettings> }
+    const settings = data.settings
+    if (!settings) return defaultCryptoSettings
+    return {
+      sendEnabled: settings.sendEnabled !== false,
+      receiveEnabled: settings.receiveEnabled !== false,
+      minSendUsd: Number.isFinite(Number(settings.minSendUsd))
+        ? Number(settings.minSendUsd)
+        : defaultCryptoSettings.minSendUsd,
+      confirmationNote: settings.confirmationNote || defaultCryptoSettings.confirmationNote,
+    }
+  } catch {
+    return defaultCryptoSettings
+  }
+}
+
+export type CryptoSendInput = {
+  email: string
+  investmentId: string
+  address: string
+  amountUnits: number
+  memo?: string
+}
+
+export type CryptoSendReceipt = {
+  investment: MemberInvestment
+  transfer: {
+    symbol: string
+    name: string
+    units: number
+    valueUsd: number
+    address: string
+    network: string
+    memo: string
+  }
+}
+
+export async function sendMemberCrypto({
+  email,
+  investmentId,
+  address,
+  amountUnits,
+  memo = '',
+}: CryptoSendInput): Promise<{ data: CryptoSendReceipt | null; error: { status: number; message: string } | null }> {
+  try {
+    const response = await fetch('/api/members/crypto/send', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify({ email, investmentId, address, amountUnits, memo }),
+    })
+    const contentType = response.headers.get('content-type') ?? ''
+    const data = contentType.includes('application/json') ? await response.json().catch(() => null) : null
+    if (!response.ok) {
+      const message =
+        data && typeof data === 'object' && 'error' in data
+          ? String((data as { error: unknown }).error)
+          : `Crypto transfer failed (${response.status})`
+      return { data: null, error: { status: response.status, message } }
+    }
+    if (!data || typeof data !== 'object') {
+      return { data: null, error: { status: 0, message: 'Backend unavailable.' } }
+    }
+    return { data: data as CryptoSendReceipt, error: null }
+  } catch {
+    return { data: null, error: { status: 0, message: 'Network error.' } }
   }
 }
 

@@ -246,8 +246,27 @@ function investmentRow(row) {
     name: row.name ?? '',
     units: Number(row.units ?? 0),
     valueUsd: Number(row.cost_basis_usd ?? 0),
+    network: row.network ?? '',
+    receiveAddress: row.receive_address ?? '',
+    receiveMemo: row.receive_memo ?? '',
     createdAt: row.created_at,
   }
+}
+
+function cryptoSettingsRow(row) {
+  return {
+    sendEnabled: Boolean(row.send_enabled),
+    receiveEnabled: Boolean(row.receive_enabled),
+    minSendUsd: Number(row.min_send_usd ?? 0),
+    confirmationNote: row.confirmation_note ?? '',
+  }
+}
+
+const defaultCryptoSettings = {
+  sendEnabled: true,
+  receiveEnabled: true,
+  minSendUsd: 10,
+  confirmationNote: 'Only send supported assets on the stated network. Blockchain transfers are irreversible.',
 }
 
 function transactionRow(row) {
@@ -337,6 +356,122 @@ async function handleMemberInvestments(email) {
     .order('created_at', { ascending: true })
   if (error) return { error: json(500, { error: error.message }) }
   return { response: json(200, { investments: (data ?? []).map(investmentRow) }) }
+}
+
+async function loadCryptoSettings() {
+  const { data, error } = await supabase.from('crypto_settings').select('*').eq('id', 1).maybeSingle()
+  if (error) return { error }
+  return { settings: data ? cryptoSettingsRow(data) : defaultCryptoSettings }
+}
+
+async function handleCryptoSettingsGet() {
+  const notConfigured = requireBackend()
+  if (notConfigured) return { error: notConfigured }
+  const result = await loadCryptoSettings()
+  if (result.error) return { error: json(500, { error: result.error.message }) }
+  return { response: json(200, { settings: result.settings }) }
+}
+
+async function handleCryptoSettingsPut(body) {
+  const notConfigured = requireBackend()
+  if (notConfigured) return { error: notConfigured }
+  const minSendUsd = Number(body?.minSendUsd)
+  if (!Number.isFinite(minSendUsd) || minSendUsd < 0) {
+    return { error: json(400, { error: 'Minimum send amount must be zero or greater.' }) }
+  }
+  const { data, error } = await supabase
+    .from('crypto_settings')
+    .upsert({
+      id: 1,
+      send_enabled: body?.sendEnabled !== false,
+      receive_enabled: body?.receiveEnabled !== false,
+      min_send_usd: Math.round(minSendUsd * 100) / 100,
+      confirmation_note: String(body?.confirmationNote ?? '').trim().slice(0, 240),
+      updated_at: new Date().toISOString(),
+    })
+    .select()
+    .maybeSingle()
+  if (error) return { error: json(400, { error: error.message }) }
+  return { response: json(200, { settings: cryptoSettingsRow(data ?? {}) }) }
+}
+
+const CRYPTO_ADDRESS = /^[A-Za-z0-9:_-]{12,128}$/
+const roundUnits = (value) => Math.round(value * 1e8) / 1e8
+const roundUsd = (value) => Math.round(value * 100) / 100
+
+async function handleMemberCryptoSend(body) {
+  const notConfigured = requireBackend()
+  if (notConfigured) return { error: notConfigured }
+
+  const email = String(body?.email ?? '').trim().toLowerCase()
+  const investmentId = String(body?.investmentId ?? '').trim()
+  const address = String(body?.address ?? '').trim()
+  const memo = String(body?.memo ?? '').trim().slice(0, 120)
+  const amountUnits = Number(body?.amountUnits)
+
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    return { error: json(400, { error: 'A valid member email is required.' }) }
+  }
+  if (!investmentId) return { error: json(400, { error: 'Select a crypto asset to send.' }) }
+  if (!CRYPTO_ADDRESS.test(address)) {
+    return { error: json(400, { error: 'Enter a valid destination wallet address.' }) }
+  }
+  if (!Number.isFinite(amountUnits) || amountUnits <= 0) {
+    return { error: json(400, { error: 'Enter an amount greater than zero.' }) }
+  }
+
+  const { data: holding, error: holdingError } = await supabase
+    .from('investments')
+    .select('*')
+    .eq('id', investmentId)
+    .eq('member_email', email)
+    .maybeSingle()
+  if (holdingError) return { error: json(500, { error: holdingError.message }) }
+  if (!holding) return { error: json(404, { error: 'Crypto holding not found.' }) }
+
+  const units = Number(holding.units ?? 0)
+  if (units <= 0) return { error: json(400, { error: 'This holding has no available balance.' }) }
+  if (amountUnits > units) return { error: json(400, { error: 'Amount exceeds your available balance.' }) }
+
+  const settingsResult = await loadCryptoSettings()
+  if (settingsResult.error) return { error: json(500, { error: settingsResult.error.message }) }
+  const settings = settingsResult.settings
+  if (!settings.sendEnabled) return { error: json(403, { error: 'Crypto sends are currently paused.' }) }
+
+  const valueUsd = roundUsd((Number(holding.cost_basis_usd ?? 0) / units) * amountUnits)
+  if (settings.minSendUsd > 0 && valueUsd < settings.minSendUsd) {
+    return {
+      error: json(400, { error: `The minimum crypto send is $${settings.minSendUsd.toFixed(2)}.` }),
+    }
+  }
+
+  const nextUnits = roundUnits(Math.max(0, units - amountUnits))
+  const nextValue = nextUnits === 0 ? 0 : roundUsd(Math.max(0, Number(holding.cost_basis_usd ?? 0) - valueUsd))
+
+  const { data: updated, error: updateError } = await supabase
+    .from('investments')
+    .update({ units: nextUnits, cost_basis_usd: nextValue, updated_at: new Date().toISOString() })
+    .eq('id', holding.id)
+    .select()
+    .maybeSingle()
+  if (updateError) return { error: json(400, { error: updateError.message }) }
+  if (!updated) return { error: json(404, { error: 'Crypto holding not found.' }) }
+
+  return {
+    response: json(200, {
+      ok: true,
+      investment: investmentRow(updated),
+      transfer: {
+        symbol: holding.symbol,
+        name: holding.name ?? '',
+        units: amountUnits,
+        valueUsd,
+        address,
+        network: holding.network ?? '',
+        memo,
+      },
+    }),
+  }
 }
 
 // --- Member status (public read for the dashboard) ---------------------------
@@ -637,6 +772,9 @@ function investmentPayload(body) {
     name: String(body?.name ?? '').trim(),
     units: Number.isFinite(Number(body?.units)) ? Number(body.units) : 0,
     cost_basis_usd: Number.isFinite(Number(body?.valueUsd)) ? Number(body.valueUsd) : 0,
+    network: String(body?.network ?? '').trim(),
+    receive_address: String(body?.receiveAddress ?? '').trim(),
+    receive_memo: String(body?.receiveMemo ?? '').trim(),
     updated_at: new Date().toISOString(),
   }
 }
@@ -669,9 +807,17 @@ export default async function handler(request) {
     const result = await trackMember(body)
     return result.error ?? result.response
   }
+  if (route === 'crypto/settings' && method === 'GET') {
+    const result = await handleCryptoSettingsGet()
+    return result.error ?? result.response
+  }
   if (route === 'members/investments' && method === 'GET') {
     const email = String(new URL(request.url).searchParams.get('email') ?? '').trim().toLowerCase()
     const result = await handleMemberInvestments(email)
+    return result.error ?? result.response
+  }
+  if (route === 'members/crypto/send' && method === 'POST') {
+    const result = await handleMemberCryptoSend(body)
     return result.error ?? result.response
   }
   if (route === 'members/status' && method === 'GET') {
@@ -716,6 +862,15 @@ export default async function handler(request) {
 
   // site_content admin write
   if (route === 'content' && method === 'PUT') return handleContent(request, body)
+
+  if (route === 'crypto-settings' && method === 'GET') {
+    const result = await handleCryptoSettingsGet()
+    return result.error ?? result.response
+  }
+  if (route === 'crypto-settings' && method === 'PUT') {
+    const result = await handleCryptoSettingsPut(body)
+    return result.error ?? result.response
+  }
 
   const segments = route.split('/').filter(Boolean)
   const resource = segments[0]

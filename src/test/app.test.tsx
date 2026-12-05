@@ -173,6 +173,92 @@ describe('Heritage Capital interactions', () => {
     })
   })
 
+  it('sends and receives crypto from the dashboard wallet', async () => {
+    const user = userEvent.setup()
+    window.history.pushState({}, '', '/dashboard')
+    localStorage.setItem(
+      'heritage-session',
+      JSON.stringify({ email: 'holder@example.com', signedInAt: Date.now() }),
+    )
+    const fetchMock = vi.fn().mockImplementation((input: string | URL | Request) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url
+      if (url.includes('/api/members/status')) {
+        return Promise.resolve({
+          ok: true,
+          headers: { get: () => 'application/json' },
+          json: async () => ({ balance: 5000, name: 'Ada Holder', email: 'holder@example.com' }),
+        })
+      }
+      if (url.includes('/api/members/investments')) {
+        return Promise.resolve({
+          ok: true,
+          headers: { get: () => 'application/json' },
+          json: async () => ({
+            investments: [
+              {
+                id: 'i1',
+                symbol: 'BTC',
+                name: 'Bitcoin',
+                units: 0.5,
+                valueUsd: 30000,
+                network: 'Bitcoin',
+                receiveAddress: 'bc1qexampleaddress1234567890',
+                receiveMemo: '',
+              },
+            ],
+          }),
+        })
+      }
+      if (url.includes('/api/members/transactions')) {
+        return Promise.resolve({
+          ok: true,
+          headers: { get: () => 'application/json' },
+          json: async () => ({ transactions: [] }),
+        })
+      }
+      if (url.includes('/api/crypto/settings')) {
+        return Promise.resolve({
+          ok: true,
+          headers: { get: () => 'application/json' },
+          json: async () => ({ settings: { sendEnabled: true, receiveEnabled: true, minSendUsd: 10 } }),
+        })
+      }
+      if (url.includes('/api/members/crypto/send')) {
+        return Promise.resolve({
+          ok: true,
+          headers: { get: () => 'text/html; charset=utf-8' },
+          json: async () => {
+            throw new Error('not json')
+          },
+        })
+      }
+      return Promise.resolve({
+        ok: true,
+        headers: { get: () => 'application/json' },
+        json: async () => ({}),
+      })
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    render(<App />)
+
+    await user.click(await screen.findByRole('button', { name: 'Crypto wallet' }))
+
+    expect(await screen.findByRole('heading', { name: 'Crypto wallet' })).toBeTruthy()
+
+    await user.click(screen.getByRole('button', { name: 'Send crypto' }))
+    await user.type(screen.getByLabelText('Destination address'), 'bc1qrecipientaddress1234567890')
+    await user.type(screen.getByLabelText(/Amount \(BTC\)/), '0.01')
+    await user.click(screen.getByRole('button', { name: 'Send BTC' }))
+
+    expect(await screen.findByRole('heading', { name: 'Transfer submitted' })).toBeTruthy()
+
+    await user.click(screen.getByRole('button', { name: 'Done' }))
+    await user.click(screen.getByRole('button', { name: 'Receive crypto' }))
+
+    expect(await screen.findByText('bc1qexampleaddress1234567890')).toBeTruthy()
+    expect(screen.getByText(/Only send BTC on Bitcoin/)).toBeTruthy()
+  })
+
   it('signs in and lands on the dashboard', async () => {
     const user = userEvent.setup()
     const fetchMock = vi.fn().mockResolvedValue({

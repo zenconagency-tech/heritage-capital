@@ -29,7 +29,17 @@ export type InvestmentRecord = {
   name: string
   units: number
   valueUsd: number
+  network: string
+  receiveAddress: string
+  receiveMemo: string
   createdAt: string
+}
+
+export type CryptoSettingsRecord = {
+  sendEnabled: boolean
+  receiveEnabled: boolean
+  minSendUsd: number
+  confirmationNote: string
 }
 
 export type TransactionRecord = {
@@ -214,6 +224,18 @@ export async function updateInvestment(id: string, payload: Partial<Omit<Investm
 
 export async function deleteInvestment(id: string) {
   return request<{ success: boolean }>(`/api/admin/investments/${id}`, { method: 'DELETE' })
+}
+
+// --- Crypto settings --------------------------------------------------------
+export async function fetchAdminCryptoSettings() {
+  return request<{ settings: CryptoSettingsRecord }>('/api/admin/crypto-settings')
+}
+
+export async function updateAdminCryptoSettings(payload: CryptoSettingsRecord) {
+  return request<{ settings: CryptoSettingsRecord }>('/api/admin/crypto-settings', {
+    method: 'PUT',
+    body: JSON.stringify(payload),
+  })
 }
 
 // --- Transactions -----------------------------------------------------------

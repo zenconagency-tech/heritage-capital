@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Pencil, Plus, Trash2 } from 'lucide-react'
-import type { InvestmentRecord, MemberRecord } from '../../services/adminApi'
+import type { CryptoSettingsRecord, InvestmentRecord, MemberRecord } from '../../services/adminApi'
 import {
   createInvestment,
   deleteInvestment,
+  fetchAdminCryptoSettings,
   listInvestments,
   listMembers,
+  updateAdminCryptoSettings,
   updateInvestment,
 } from '../../services/adminApi'
 import { AdminButton, Field, Modal, StatusNote, Th } from './AdminUi'
@@ -17,6 +19,9 @@ type InvestmentForm = {
   name: string
   units: string
   valueUsd: string
+  network: string
+  receiveAddress: string
+  receiveMemo: string
 }
 
 const emptyForm = (memberEmail = ''): InvestmentForm => ({
@@ -26,7 +31,17 @@ const emptyForm = (memberEmail = ''): InvestmentForm => ({
   name: '',
   units: '',
   valueUsd: '',
+  network: '',
+  receiveAddress: '',
+  receiveMemo: '',
 })
+
+const emptyCryptoSettings: CryptoSettingsRecord = {
+  sendEnabled: true,
+  receiveEnabled: true,
+  minSendUsd: 10,
+  confirmationNote: 'Only send supported assets on the stated network. Blockchain transfers are irreversible.',
+}
 
 function formatUsd(value: number) {
   return `$${value.toLocaleString(undefined, { maximumFractionDigits: 2 })}`
@@ -39,24 +54,42 @@ export function AdminInvestments() {
   const [error, setError] = useState<string | null>(null)
   const [form, setForm] = useState<InvestmentForm | null>(null)
   const [saving, setSaving] = useState(false)
+  const [cryptoSettings, setCryptoSettings] = useState<CryptoSettingsRecord>(emptyCryptoSettings)
+  const [minSendInput, setMinSendInput] = useState(String(emptyCryptoSettings.minSendUsd))
+  const [settingsSaving, setSettingsSaving] = useState(false)
+  const [settingsNotice, setSettingsNotice] = useState<string | null>(null)
 
   const load = useCallback(async () => {
-    const [invResult, memResult] = await Promise.all([listInvestments(), listMembers()])
+    const [invResult, memResult, settingsResult] = await Promise.all([
+      listInvestments(),
+      listMembers(),
+      fetchAdminCryptoSettings(),
+    ])
     setInvestments(invResult.data ?? [])
     setMembers(memResult.data ?? [])
-    setError(invResult.error?.message ?? memResult.error?.message ?? null)
+    if (settingsResult.data?.settings) {
+      setCryptoSettings(settingsResult.data.settings)
+      setMinSendInput(String(settingsResult.data.settings.minSendUsd))
+    }
+    setError(invResult.error?.message ?? memResult.error?.message ?? settingsResult.error?.message ?? null)
     setLoading(false)
   }, [])
 
   useEffect(() => {
     let active = true
-    Promise.all([listInvestments(), listMembers()]).then(([invResult, memResult]) => {
-      if (!active) return
-      setInvestments(invResult.data ?? [])
-      setMembers(memResult.data ?? [])
-      setError(invResult.error?.message ?? memResult.error?.message ?? null)
-      setLoading(false)
-    })
+    Promise.all([listInvestments(), listMembers(), fetchAdminCryptoSettings()]).then(
+      ([invResult, memResult, settingsResult]) => {
+        if (!active) return
+        setInvestments(invResult.data ?? [])
+        setMembers(memResult.data ?? [])
+        if (settingsResult.data?.settings) {
+          setCryptoSettings(settingsResult.data.settings)
+          setMinSendInput(String(settingsResult.data.settings.minSendUsd))
+        }
+        setError(invResult.error?.message ?? memResult.error?.message ?? settingsResult.error?.message ?? null)
+        setLoading(false)
+      },
+    )
     return () => {
       active = false
     }
@@ -71,6 +104,9 @@ export function AdminInvestments() {
         name: investment.name,
         units: String(investment.units),
         valueUsd: String(investment.valueUsd),
+        network: investment.network ?? '',
+        receiveAddress: investment.receiveAddress ?? '',
+        receiveMemo: investment.receiveMemo ?? '',
       })
     } else {
       setForm(emptyForm(members[0]?.email ?? ''))
@@ -90,6 +126,9 @@ export function AdminInvestments() {
       name: form.name.trim(),
       units: Number(form.units) || 0,
       valueUsd: Number(form.valueUsd) || 0,
+      network: form.network.trim(),
+      receiveAddress: form.receiveAddress.trim(),
+      receiveMemo: form.receiveMemo.trim(),
     }
     const result = form.id
       ? await updateInvestment(form.id, payload)
@@ -107,6 +146,28 @@ export function AdminInvestments() {
     if (!window.confirm(`Delete ${investment.symbol} (${investment.name})?`)) return
     await deleteInvestment(investment.id)
     await load()
+  }
+
+  async function saveSettings() {
+    const minSendUsd = Number(minSendInput)
+    if (!Number.isFinite(minSendUsd) || minSendUsd < 0) {
+      setError('Minimum send amount must be zero or greater.')
+      return
+    }
+    setSettingsSaving(true)
+    setSettingsNotice(null)
+    const result = await updateAdminCryptoSettings({ ...cryptoSettings, minSendUsd })
+    setSettingsSaving(false)
+    if (result.error) {
+      setError(result.error.message)
+      return
+    }
+    if (result.data?.settings) {
+      setCryptoSettings(result.data.settings)
+      setMinSendInput(String(result.data.settings.minSendUsd))
+    }
+    setError(null)
+    setSettingsNotice('Crypto send and receive controls saved.')
   }
 
   return (
@@ -132,16 +193,101 @@ export function AdminInvestments() {
         </div>
       )}
 
+      <div className="surface-card mt-6 p-6">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+          <div>
+            <p className="eyebrow">Crypto controls</p>
+            <h2 className="mt-1 text-xl font-semibold text-brand-950">Send & receive policy</h2>
+            <p className="mt-1 max-w-2xl text-sm text-brand-600">
+              These controls apply to every member wallet. Per-asset networks and receive addresses are
+              configured in the wallet list below.
+            </p>
+          </div>
+          <AdminButton onClick={() => void saveSettings()} disabled={settingsSaving}>
+            {settingsSaving ? 'Saving…' : 'Save controls'}
+          </AdminButton>
+        </div>
+
+        <div className="mt-5 grid gap-5 sm:grid-cols-2">
+          <label className="flex items-start gap-3 rounded-2xl border border-brand-100 p-4">
+            <input
+              type="checkbox"
+              checked={cryptoSettings.sendEnabled}
+              onChange={(e) => {
+                setCryptoSettings({ ...cryptoSettings, sendEnabled: e.target.checked })
+                setSettingsNotice(null)
+              }}
+              className="mt-0.5 size-4 rounded border-brand-300 accent-brand-700"
+            />
+            <span>
+              <span className="block text-sm font-semibold text-brand-950">Allow member sends</span>
+              <span className="mt-0.5 block text-xs text-brand-500">
+                Members can transfer assets to an external wallet.
+              </span>
+            </span>
+          </label>
+          <label className="flex items-start gap-3 rounded-2xl border border-brand-100 p-4">
+            <input
+              type="checkbox"
+              checked={cryptoSettings.receiveEnabled}
+              onChange={(e) => {
+                setCryptoSettings({ ...cryptoSettings, receiveEnabled: e.target.checked })
+                setSettingsNotice(null)
+              }}
+              className="mt-0.5 size-4 rounded border-brand-300 accent-brand-700"
+            />
+            <span>
+              <span className="block text-sm font-semibold text-brand-950">Show receive addresses</span>
+              <span className="mt-0.5 block text-xs text-brand-500">
+                Members can view and copy deposit addresses.
+              </span>
+            </span>
+          </label>
+          <Field label="Minimum send (USD)" hint="Sends below this estimated value are rejected.">
+            <input
+              className="input-field"
+              type="number"
+              min="0"
+              step="0.01"
+              value={minSendInput}
+              onChange={(e) => {
+                setMinSendInput(e.target.value)
+                setSettingsNotice(null)
+              }}
+            />
+          </Field>
+          <Field label="Confirmation note" hint="Shown in the member send confirmation panel.">
+            <textarea
+              className="input-field min-h-[84px]"
+              maxLength={240}
+              value={cryptoSettings.confirmationNote}
+              onChange={(e) => {
+                setCryptoSettings({ ...cryptoSettings, confirmationNote: e.target.value })
+                setSettingsNotice(null)
+              }}
+            />
+          </Field>
+        </div>
+
+        {settingsNotice && (
+          <div className="mt-4">
+            <StatusNote tone="success">{settingsNotice}</StatusNote>
+          </div>
+        )}
+      </div>
+
       <div className="surface-card mt-6 overflow-hidden">
         {loading ? (
           <p className="px-6 py-8 text-sm font-semibold text-brand-600">Loading…</p>
         ) : (
-          <table className="w-full min-w-[720px] text-left text-sm">
+          <table className="w-full min-w-[980px] text-left text-sm">
             <thead className="bg-brand-50 text-xs font-semibold uppercase tracking-[0.14em] text-brand-600">
               <tr>
                 <Th>Member</Th>
                 <Th>Asset</Th>
                 <Th>Name</Th>
+                <Th>Network</Th>
+                <Th>Receive address</Th>
                 <Th>Units</Th>
                 <Th>Value</Th>
                 <Th>Actions</Th>
@@ -153,6 +299,10 @@ export function AdminInvestments() {
                   <td className="px-6 py-4 font-semibold text-brand-950">{investment.memberEmail}</td>
                   <td className="px-6 py-4 text-brand-700">{investment.symbol}</td>
                   <td className="px-6 py-4 text-brand-700">{investment.name || '—'}</td>
+                  <td className="px-6 py-4 text-brand-700">{investment.network || '—'}</td>
+                  <td className="max-w-[200px] truncate px-6 py-4 font-mono text-xs text-brand-700">
+                    {investment.receiveAddress || '—'}
+                  </td>
                   <td className="px-6 py-4 text-brand-700">{investment.units}</td>
                   <td className="px-6 py-4 text-brand-700">{formatUsd(investment.valueUsd)}</td>
                   <td className="px-6 py-4">
@@ -171,7 +321,7 @@ export function AdminInvestments() {
               ))}
               {investments.length === 0 && (
                 <tr>
-                  <td colSpan={6} className="px-6 py-8 text-center text-brand-500">
+                  <td colSpan={8} className="px-6 py-8 text-center text-brand-500">
                     No crypto assets yet.
                   </td>
                 </tr>
@@ -222,6 +372,34 @@ export function AdminInvestments() {
                 />
               </Field>
             </div>
+            <div className="grid grid-cols-2 gap-4">
+              <Field label="Network" hint="Members see this beside the receive address.">
+                <input
+                  className="input-field"
+                  value={form.network}
+                  placeholder="Bitcoin"
+                  onChange={(e) => setForm({ ...form, network: e.target.value })}
+                />
+              </Field>
+              <Field label="Receive memo / tag" hint="Optional; required by some exchanges.">
+                <input
+                  className="input-field"
+                  value={form.receiveMemo}
+                  placeholder="Optional"
+                  onChange={(e) => setForm({ ...form, receiveMemo: e.target.value })}
+                />
+              </Field>
+            </div>
+            <Field label="Receive address" hint="Leave blank to hide the address from the member's receive screen.">
+              <input
+                className="input-field font-mono text-xs"
+                value={form.receiveAddress}
+                placeholder="Wallet address"
+                autoComplete="off"
+                spellCheck={false}
+                onChange={(e) => setForm({ ...form, receiveAddress: e.target.value })}
+              />
+            </Field>
             <div className="grid grid-cols-2 gap-4">
               <Field label="Units">
                 <input

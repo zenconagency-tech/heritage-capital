@@ -103,11 +103,33 @@ create table if not exists investments (
   name text not null default '',
   units numeric not null default 0,
   cost_basis_usd numeric not null default 0,
+  network text not null default '',
+  receive_address text not null default '',
+  receive_memo text not null default '',
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
 
+alter table investments add column if not exists network text not null default '';
+alter table investments add column if not exists receive_address text not null default '';
+alter table investments add column if not exists receive_memo text not null default '';
+
 create index if not exists idx_investments_member_email on investments (member_email);
+
+-- -----------------------------------------------------------------------------
+-- 6b. crypto_settings — singleton controls for member crypto send/receive
+-- -----------------------------------------------------------------------------
+create table if not exists crypto_settings (
+  id integer primary key default 1 check (id = 1),
+  send_enabled boolean not null default true,
+  receive_enabled boolean not null default true,
+  min_send_usd numeric(18, 2) not null default 10,
+  confirmation_note text not null default 'Only send supported assets on the stated network. Blockchain transfers are irreversible.',
+  updated_at timestamptz not null default now()
+);
+
+insert into crypto_settings (id) values (1)
+  on conflict (id) do nothing;
 
 -- -----------------------------------------------------------------------------
 -- 7. transactions — a member's transaction history, managed by the admin

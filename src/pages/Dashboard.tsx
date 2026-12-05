@@ -7,6 +7,9 @@ import type {
   CardRecord,
   ChatMessage,
   CryptoHolding,
+  CryptoSendInput,
+  CryptoSendResult,
+  CryptoSettings,
   LoanApplication,
   LoanInput,
   ModalKind,
@@ -26,9 +29,12 @@ import { Sidebar, TopBar } from '../components/dashboard/Shell'
 import { ChatPanel, DashboardModals } from '../components/dashboard/Modals'
 import { DashboardView, ViewFooter } from '../components/dashboard/Views'
 import {
+  defaultCryptoSettings,
+  fetchCryptoSettings,
   fetchMemberInvestments,
   fetchMemberStatus,
   fetchMemberTransactions,
+  sendMemberCrypto,
 } from '../services/contentApi'
 import type { MemberTransaction } from '../services/contentApi'
 
@@ -111,6 +117,7 @@ export function Dashboard() {
 
   const [fiat, setFiat] = useState(0)
   const [holdings, setHoldings] = useState<CryptoHolding[]>([])
+  const [cryptoSettings, setCryptoSettings] = useState<CryptoSettings>(defaultCryptoSettings)
 
   const [displayName, setDisplayName] = useState('')
   const [email, setEmail] = useState(session?.email ?? '')
@@ -147,7 +154,8 @@ export function Dashboard() {
       fetchMemberStatus(memberEmail),
       fetchMemberInvestments(memberEmail),
       fetchMemberTransactions(memberEmail),
-    ]).then(([status, investments, memberTransactions]) => {
+      fetchCryptoSettings(),
+    ]).then(([status, investments, memberTransactions, settings]) => {
       if (!active) return
 
       const memberName = status.name.trim() || displayNameFromEmail(memberEmail)
@@ -171,9 +179,13 @@ export function Dashboard() {
             units,
             valueUsd,
             priceUsd: units > 0 ? valueUsd / units : 0,
+            network: investment.network?.trim() ?? '',
+            receiveAddress: investment.receiveAddress?.trim() ?? '',
+            receiveMemo: investment.receiveMemo?.trim() ?? '',
           }
         }),
       )
+      setCryptoSettings(settings)
       setTransactions(
         memberTransactions.map((transaction: MemberTransaction) => ({
           id: transaction.id,
@@ -366,6 +378,95 @@ export function Dashboard() {
     return { ok: true }
   }
 
+  const sendCrypto = async ({
+    investmentId,
+    symbol,
+    address,
+    amountUnits,
+    memo,
+  }: CryptoSendInput): Promise<CryptoSendResult> => {
+    const holding = holdings.find((item) => item.id === investmentId)
+    if (!holding) return { ok: false, error: 'That crypto asset is not in your wallet.' }
+    if (!cryptoSettings.sendEnabled) return { ok: false, error: 'Crypto sends are currently paused.' }
+    if (!/^[A-Za-z0-9:_-]{12,128}$/.test(address.trim())) {
+      return { ok: false, error: 'Enter a valid destination wallet address.' }
+    }
+    if (!Number.isFinite(amountUnits) || amountUnits <= 0) {
+      return { ok: false, error: 'Enter an amount greater than zero.' }
+    }
+    if (amountUnits > holding.units) {
+      return { ok: false, error: 'Amount exceeds your available balance.' }
+    }
+
+    const priceUsd = holding.units > 0 ? holding.valueUsd / holding.units : 0
+    const valueUsd = Math.round(priceUsd * amountUnits * 100) / 100
+    if (cryptoSettings.minSendUsd > 0 && valueUsd < cryptoSettings.minSendUsd) {
+      return {
+        ok: false,
+        error: `The minimum crypto send is ${money(cryptoSettings.minSendUsd)}.`,
+      }
+    }
+
+    const result = await sendMemberCrypto({
+      email: (session?.email ?? email).trim().toLowerCase(),
+      investmentId,
+      address: address.trim(),
+      amountUnits,
+      memo: memo.trim(),
+    })
+
+    if (result.error && result.error.status !== 0) {
+      return { ok: false, error: result.error.message }
+    }
+
+    if (result.data?.investment) {
+      const updated = result.data.investment
+      const nextUnits = Number(updated.units) || 0
+      const nextValue = Number(updated.valueUsd) || 0
+      setHoldings((current) =>
+        current.map((item) =>
+          item.id === updated.id
+            ? {
+                ...item,
+                units: nextUnits,
+                valueUsd: nextValue,
+                priceUsd: nextUnits > 0 ? nextValue / nextUnits : item.priceUsd,
+              }
+            : item,
+        ),
+      )
+    } else {
+      const nextUnits = Math.max(0, Math.round((holding.units - amountUnits) * 1e8) / 1e8)
+      setHoldings((current) =>
+        current.map((item) =>
+          item.id === holding.id
+            ? {
+                ...item,
+                units: nextUnits,
+                valueUsd: nextUnits === 0 ? 0 : Math.max(0, Math.round((item.valueUsd - valueUsd) * 100) / 100),
+              }
+            : item,
+        ),
+      )
+    }
+
+    const transfer = result.data?.transfer ?? {
+      symbol: holding.symbol,
+      units: amountUnits,
+      valueUsd,
+      address: address.trim(),
+      network: holding.network,
+      memo: memo.trim(),
+    }
+    pushNotification(
+      'Crypto sent',
+      `${cryptoAmount(amountUnits, symbol)} (${money(valueUsd)}) was sent to ${address.trim()}.`,
+    )
+    showToast(`${cryptoAmount(amountUnits, symbol)} sent`)
+
+    return { ok: true, transfer }
+  }
+
   const applyLoan = ({ amount, purpose, term }: LoanInput) => {
     setLoans((current) => [
       { id: makeId(), amount, purpose, term, status: 'pending', createdAt: new Date().toISOString() },
@@ -413,6 +514,7 @@ export function Dashboard() {
         fiat,
         holdings,
         cryptoTotal,
+        cryptoSettings,
         transactions,
         cards,
         notifications,
@@ -443,6 +545,7 @@ export function Dashboard() {
         toggleFreeze,
         addCard,
         tradeCrypto,
+        sendCrypto,
         applyLoan,
         saveProfile,
         chatOpen,

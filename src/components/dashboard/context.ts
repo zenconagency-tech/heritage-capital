@@ -71,6 +71,37 @@ export type CryptoHolding = {
   units: number
   valueUsd: number
   priceUsd: number
+  network: string
+  receiveAddress: string
+  receiveMemo: string
+}
+
+export type CryptoSettings = {
+  sendEnabled: boolean
+  receiveEnabled: boolean
+  minSendUsd: number
+  confirmationNote: string
+}
+
+export type CryptoSendInput = {
+  investmentId: string
+  symbol: string
+  address: string
+  amountUnits: number
+  memo: string
+}
+
+export type CryptoSendResult = {
+  ok: boolean
+  error?: string
+  transfer?: {
+    symbol: string
+    units: number
+    valueUsd: number
+    address: string
+    network: string
+    memo: string
+  }
 }
 
 export type ChatMessage = {
@@ -115,6 +146,7 @@ export type DashboardContextValue = {
   fiat: number
   holdings: CryptoHolding[]
   cryptoTotal: number
+  cryptoSettings: CryptoSettings
 
   transactions: Transaction[]
   cards: CardRecord[]
@@ -153,6 +185,7 @@ export type DashboardContextValue = {
   addCard: () => void
 
   tradeCrypto: (input: TradeInput) => { ok: boolean; error?: string }
+  sendCrypto: (input: CryptoSendInput) => Promise<CryptoSendResult>
   applyLoan: (input: LoanInput) => void
   saveProfile: (input: ProfileInput) => void
 

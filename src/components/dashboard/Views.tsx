@@ -28,6 +28,7 @@ import {
 } from 'lucide-react'
 import { useDashboard } from './context'
 import type { CardRecord, LoanApplication } from './context'
+import { CryptoActions } from './CryptoActions'
 import { ProgressBar, ZelleMark } from './ui'
 import { cn } from './utils'
 import { DashboardHome, VirtualCard } from './Main'
@@ -494,6 +495,16 @@ export function CryptoView() {
 
   return (
     <div className="space-y-6">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h2 className="text-xl font-semibold text-brand-950 dark:text-white">Crypto wallet</h2>
+          <p className="mt-1 text-sm text-brand-500 dark:text-brand-400">
+            Send and receive supported assets from your custody wallet.
+          </p>
+        </div>
+        <CryptoActions />
+      </div>
+
       <div className="grid gap-4 sm:grid-cols-3">
         <div className="rounded-2xl border border-brand-100/80 bg-white p-5 dark:border-white/10 dark:bg-[#0f1729]">
           <p className="text-xs font-medium text-brand-500 dark:text-brand-400">Crypto wallet</p>
