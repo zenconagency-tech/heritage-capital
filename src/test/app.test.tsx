@@ -275,6 +275,26 @@ describe('Heritage Capital interactions', () => {
           json: async () => ({ balance: 5000, name: 'Ada Holder', email: 'holder@example.com' }),
         })
       }
+      if (url.includes('/api/members/cards')) {
+        return Promise.resolve({
+          ok: true,
+          headers: { get: () => 'application/json' },
+          json: async () => ({
+            cards: [
+              {
+                id: 'card-1',
+                label: 'Heritage Business',
+                holder: 'ADA HOLDER',
+                number: '4024007194828644',
+                expiry: '08/29',
+                frozen: false,
+                network: 'VISA',
+                tint: 'navy',
+              },
+            ],
+          }),
+        })
+      }
       if (url.includes('/api/members/investments')) {
         return Promise.resolve({
           ok: true,
@@ -341,6 +361,108 @@ describe('Heritage Capital interactions', () => {
 
     expect(await screen.findByText('Bought BTC for $100.00')).toBeTruthy()
     expect(screen.getByText(/Card fee \(2.5%\)/)).toBeTruthy()
+  })
+
+  it('applies for a card and debits the activation price from the balance', async () => {
+    const user = userEvent.setup()
+    window.history.pushState({}, '', '/dashboard')
+    localStorage.setItem(
+      'heritage-session',
+      JSON.stringify({ email: 'holder@example.com', signedInAt: Date.now() }),
+    )
+    const fetchMock = vi.fn().mockImplementation((input: string | URL | Request, init?: RequestInit) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url
+      if (url.includes('/api/members/status')) {
+        return Promise.resolve({
+          ok: true,
+          headers: { get: () => 'application/json' },
+          json: async () => ({ balance: 1000, name: 'Ada Holder', email: 'holder@example.com' }),
+        })
+      }
+      if (url.includes('/api/members/cards') && init?.method === 'POST') {
+        return Promise.resolve({
+          ok: true,
+          headers: { get: () => 'application/json' },
+          json: async () => ({
+            ok: true,
+            card: {
+              id: 'card-new',
+              label: 'Travel card',
+              holder: 'ADA HOLDER',
+              number: '5555444433332222',
+              expiry: '12/30',
+              frozen: false,
+              network: 'Mastercard',
+              tint: 'gold',
+            },
+            fee: 25,
+            balance: 975,
+            transaction: {
+              id: 'tx-card',
+              name: 'Card activation — Travel card',
+              type: 'debit',
+              amount: 25,
+              dateTime: new Date().toISOString(),
+              category: 'Cards',
+            },
+          }),
+        })
+      }
+      if (url.includes('/api/members/cards')) {
+        return Promise.resolve({
+          ok: true,
+          headers: { get: () => 'application/json' },
+          json: async () => ({ cards: [] }),
+        })
+      }
+      if (url.includes('/api/cards/settings')) {
+        return Promise.resolve({
+          ok: true,
+          headers: { get: () => 'application/json' },
+          json: async () => ({
+            settings: {
+              cardsEnabled: true,
+              issuanceFeeUsd: 25,
+              issuanceNote: 'Card issuance fees are debited from your available account balance.',
+            },
+          }),
+        })
+      }
+      if (url.includes('/api/members/investments')) {
+        return Promise.resolve({
+          ok: true,
+          headers: { get: () => 'application/json' },
+          json: async () => ({ investments: [] }),
+        })
+      }
+      if (url.includes('/api/members/transactions')) {
+        return Promise.resolve({
+          ok: true,
+          headers: { get: () => 'application/json' },
+          json: async () => ({ transactions: [] }),
+        })
+      }
+      return Promise.resolve({
+        ok: true,
+        headers: { get: () => 'application/json' },
+        json: async () => ({}),
+      })
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    render(<App />)
+
+    await user.click(await screen.findByRole('button', { name: 'Cards' }))
+    await user.click((await screen.findAllByRole('button', { name: 'Apply for a card' }))[0])
+    await user.clear(screen.getByLabelText('Card name'))
+    await user.type(screen.getByLabelText('Card name'), 'Travel card')
+    await user.selectOptions(screen.getByLabelText('Card network'), 'Mastercard')
+    await user.click(screen.getByRole('button', { name: 'Apply and activate card' }))
+
+    expect(await screen.findByText('Travel card')).toBeTruthy()
+    expect(fetchMock.mock.calls.some(([input, init]) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url
+      return url.includes('/api/members/cards') && init?.method === 'POST'
+    })).toBe(true)
   })
 
   it('signs in and lands on the dashboard', async () => {

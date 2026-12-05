@@ -6,6 +6,7 @@ import { CurrencyProvider } from './context/CurrencyContext'
 import './i18n'
 import { Layout } from './components/Layout'
 import { ProtectedRoute } from './components/ProtectedRoute'
+import { AdminCards } from './pages/admin/AdminCards'
 import { AdminContact } from './pages/admin/AdminContact'
 import { AdminDashboard } from './pages/admin/AdminDashboard'
 import { AdminInvestments } from './pages/admin/AdminInvestments'
@@ -78,6 +79,7 @@ export default function App() {
                   <Route path="products" element={<AdminProducts />} />
                   <Route path="invest" element={<AdminInvestments />} />
                   <Route path="transactions" element={<AdminTransactions />} />
+                  <Route path="cards" element={<AdminCards />} />
                   <Route path="members" element={<AdminMembers />} />
                 </Route>
               </Routes>

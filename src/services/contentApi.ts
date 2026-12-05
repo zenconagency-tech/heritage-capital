@@ -197,6 +197,156 @@ export async function fetchCryptoSettings(): Promise<CryptoSettings> {
   }
 }
 
+export type CardSettings = {
+  cardsEnabled: boolean
+  issuanceFeeUsd: number
+  issuanceNote: string
+}
+
+export const defaultCardSettings: CardSettings = {
+  cardsEnabled: true,
+  issuanceFeeUsd: 25,
+  issuanceNote: 'Card issuance fees are debited from your available account balance.',
+}
+
+export async function fetchCardSettings(): Promise<CardSettings> {
+  try {
+    const response = await fetch('/api/cards/settings', { headers: { Accept: 'application/json' } })
+    if (!response.ok) return defaultCardSettings
+    const contentType = response.headers.get('content-type') ?? ''
+    if (!contentType.includes('application/json')) return defaultCardSettings
+    const data = (await response.json()) as { settings?: Partial<CardSettings> }
+    const settings = data.settings
+    if (!settings) return defaultCardSettings
+    return {
+      cardsEnabled: settings.cardsEnabled !== false,
+      issuanceFeeUsd: Number.isFinite(Number(settings.issuanceFeeUsd))
+        ? Number(settings.issuanceFeeUsd)
+        : defaultCardSettings.issuanceFeeUsd,
+      issuanceNote: settings.issuanceNote || defaultCardSettings.issuanceNote,
+    }
+  } catch {
+    return defaultCardSettings
+  }
+}
+
+export type MemberCard = {
+  id: string
+  label: string
+  holder: string
+  number: string
+  expiry: string
+  frozen: boolean
+  network: 'VISA' | 'Mastercard'
+  tint: 'navy' | 'gold'
+}
+
+export type CardApplicationInput = {
+  email: string
+  label: string
+  network: 'VISA' | 'Mastercard'
+}
+
+export type CardApplicationReceipt = {
+  ok: boolean
+  card: MemberCard
+  fee: number
+  balance: number
+  transaction: {
+    id: string
+    name: string
+    type: 'credit' | 'debit'
+    amount: number
+    dateTime: string
+    category: string
+  } | null
+}
+
+const parseCardList = (data: unknown): MemberCard[] => {
+  const cards = (data as { cards?: MemberCard[] } | null)?.cards
+  return Array.isArray(cards) ? cards : []
+}
+
+export async function fetchMemberCards(email: string): Promise<MemberCard[]> {
+  if (!email) return []
+  try {
+    const response = await fetch(`/api/members/cards?email=${encodeURIComponent(email)}`, {
+      headers: { Accept: 'application/json' },
+    })
+    if (!response.ok) return []
+    const contentType = response.headers.get('content-type') ?? ''
+    if (!contentType.includes('application/json')) return []
+    return parseCardList(await response.json())
+  } catch {
+    return []
+  }
+}
+
+export async function applyMemberCard({
+  email,
+  label,
+  network,
+}: CardApplicationInput): Promise<{
+  data: CardApplicationReceipt | null
+  error: { status: number; message: string } | null
+}> {
+  try {
+    const response = await fetch('/api/members/cards', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify({ email, label, network }),
+    })
+    const contentType = response.headers.get('content-type') ?? ''
+    const data = contentType.includes('application/json') ? await response.json().catch(() => null) : null
+    if (!response.ok) {
+      const message =
+        data && typeof data === 'object' && 'error' in data
+          ? String((data as { error: unknown }).error)
+          : `Card application failed (${response.status})`
+      return { data: null, error: { status: response.status, message } }
+    }
+    if (!data || typeof data !== 'object') {
+      return { data: null, error: { status: 0, message: 'Backend unavailable.' } }
+    }
+    return { data: data as CardApplicationReceipt, error: null }
+  } catch {
+    return { data: null, error: { status: 0, message: 'Network error.' } }
+  }
+}
+
+export async function updateMemberCard({
+  email,
+  id,
+  frozen,
+}: {
+  email: string
+  id: string
+  frozen: boolean
+}): Promise<{ data: { card: MemberCard } | null; error: { status: number; message: string } | null }> {
+  try {
+    const response = await fetch(`/api/members/cards/${encodeURIComponent(id)}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify({ email, frozen }),
+    })
+    const contentType = response.headers.get('content-type') ?? ''
+    const data = contentType.includes('application/json') ? await response.json().catch(() => null) : null
+    if (!response.ok) {
+      const message =
+        data && typeof data === 'object' && 'error' in data
+          ? String((data as { error: unknown }).error)
+          : `Card update failed (${response.status})`
+      return { data: null, error: { status: response.status, message } }
+    }
+    if (!data || typeof data !== 'object') {
+      return { data: null, error: { status: 0, message: 'Backend unavailable.' } }
+    }
+    return { data: data as { card: MemberCard }, error: null }
+  } catch {
+    return { data: null, error: { status: 0, message: 'Network error.' } }
+  }
+}
+
 export type CryptoSendInput = {
   email: string
   investmentId: string

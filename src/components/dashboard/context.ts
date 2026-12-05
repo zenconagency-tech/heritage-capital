@@ -47,6 +47,23 @@ export type CardRecord = {
   tint: 'navy' | 'gold'
 }
 
+export type CardSettings = {
+  cardsEnabled: boolean
+  issuanceFeeUsd: number
+  issuanceNote: string
+}
+
+export type CardApplicationInput = {
+  label: string
+  network: 'VISA' | 'Mastercard'
+}
+
+export type CardApplicationResult = {
+  ok: boolean
+  error?: string
+  fee?: number
+}
+
 export type NotificationRecord = {
   id: string
   title: string
@@ -174,6 +191,7 @@ export type DashboardContextValue = {
 
   transactions: Transaction[]
   cards: CardRecord[]
+  cardSettings: CardSettings
   notifications: NotificationRecord[]
   loans: LoanApplication[]
 
@@ -205,8 +223,8 @@ export type DashboardContextValue = {
   payBill: (input: PayBillInput) => void
   requestMoney: (input: RequestInput) => void
 
-  toggleFreeze: (id: string) => void
-  addCard: () => void
+  toggleFreeze: (id: string) => Promise<void>
+  applyCard: (input: CardApplicationInput) => Promise<CardApplicationResult>
 
   tradeCrypto: (input: TradeInput) => Promise<CryptoTradeResult>
   sendCrypto: (input: CryptoSendInput) => Promise<CryptoSendResult>

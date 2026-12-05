@@ -151,6 +151,39 @@ insert into crypto_settings (id) values (1)
   on conflict (id) do nothing;
 
 -- -----------------------------------------------------------------------------
+-- 6c. cards — virtual cards issued to members, managed by the admin
+-- -----------------------------------------------------------------------------
+create table if not exists cards (
+  id uuid primary key default gen_random_uuid(),
+  member_email text not null,
+  label text not null default 'Virtual card',
+  holder text not null default '',
+  number text not null,
+  expiry text not null,
+  frozen boolean not null default false,
+  network text not null default 'VISA',
+  tint text not null default 'navy',
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create index if not exists idx_cards_member_email on cards (member_email);
+
+-- -----------------------------------------------------------------------------
+-- 6d. card_settings — singleton controls for card issuance pricing
+-- -----------------------------------------------------------------------------
+create table if not exists card_settings (
+  id integer primary key default 1 check (id = 1),
+  cards_enabled boolean not null default true,
+  issuance_fee_usd numeric(18, 2) not null default 25,
+  issuance_note text not null default 'Card issuance fees are debited from your available account balance.',
+  updated_at timestamptz not null default now()
+);
+
+insert into card_settings (id) values (1)
+  on conflict (id) do nothing;
+
+-- -----------------------------------------------------------------------------
 -- 7. transactions — a member's transaction history, managed by the admin
 -- -----------------------------------------------------------------------------
 create table if not exists transactions (

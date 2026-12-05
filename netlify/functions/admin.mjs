@@ -286,6 +286,36 @@ const defaultCryptoSettings = {
   tradeConfirmationNote: 'Crypto prices are set by your advisor and may change before settlement.',
 }
 
+function cardRow(row) {
+  return {
+    id: row.id,
+    memberEmail: row.member_email,
+    label: row.label ?? 'Virtual card',
+    holder: row.holder ?? '',
+    number: row.number,
+    expiry: row.expiry,
+    frozen: Boolean(row.frozen),
+    network: row.network === 'Mastercard' ? 'Mastercard' : 'VISA',
+    tint: row.tint === 'gold' ? 'gold' : 'navy',
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  }
+}
+
+function cardSettingsRow(row) {
+  return {
+    cardsEnabled: row.cards_enabled !== false,
+    issuanceFeeUsd: Number(row.issuance_fee_usd ?? 25),
+    issuanceNote: row.issuance_note ?? defaultCardSettings.issuanceNote,
+  }
+}
+
+const defaultCardSettings = {
+  cardsEnabled: true,
+  issuanceFeeUsd: 25,
+  issuanceNote: 'Card issuance fees are debited from your available account balance.',
+}
+
 function transactionRow(row) {
   return {
     id: row.id,
@@ -724,6 +754,213 @@ async function handleMemberCryptoTrade(body) {
   }
 }
 
+// --- Cards ------------------------------------------------------------------
+const isCardSchemaError = (message) =>
+  /cards|card_settings|cards_enabled|issuance_fee_usd|issuance_note|schema cache|does not exist/i.test(message ?? '')
+
+const cardSchemaMessage = 'Card schema is missing. Run supabase/cards-migration.sql in the Supabase SQL editor, then retry.'
+
+const cardNetwork = (value) => (value === 'Mastercard' ? 'Mastercard' : 'VISA')
+const cardTint = (value) => (value === 'gold' ? 'gold' : 'navy')
+const normalizeCardNumber = (value, network) => {
+  const digits = String(value ?? '').replace(/\D/g, '')
+  if (digits.length === 16) return digits
+  const prefix = cardNetwork(network) === 'Mastercard' ? '5' : '4'
+  return prefix + Array.from({ length: 15 }, () => Math.floor(Math.random() * 10)).join('')
+}
+const normalizeCardExpiry = (value) => {
+  const expiry = String(value ?? '').trim()
+  if (/^\d{2}\/\d{2}$/.test(expiry)) return expiry
+  const now = new Date()
+  return `${String(now.getMonth() + 1).padStart(2, '0')}/${String((now.getFullYear() + 4) % 100).padStart(2, '0')}`
+}
+const nameFromEmail = (email) => {
+  const local = String(email ?? '').split('@')[0]?.trim()
+  if (!local) return 'Member'
+  return local
+    .split(/[._-]+/)
+    .filter(Boolean)
+    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+    .join(' ')
+}
+
+async function loadCardSettings() {
+  const { data, error } = await supabase.from('card_settings').select('*').eq('id', 1).maybeSingle()
+  if (error) return { error }
+  return { settings: data ? cardSettingsRow(data) : defaultCardSettings }
+}
+
+async function handleCardSettingsGet() {
+  const notConfigured = requireBackend()
+  if (notConfigured) return { error: notConfigured }
+  const result = await loadCardSettings()
+  if (result.error) {
+    const missing = isCardSchemaError(result.error.message)
+    return { error: json(missing ? 503 : 500, { error: missing ? cardSchemaMessage : result.error.message }) }
+  }
+  return { response: json(200, { settings: result.settings }) }
+}
+
+async function handleCardSettingsPut(body) {
+  const notConfigured = requireBackend()
+  if (notConfigured) return { error: notConfigured }
+  const issuanceFeeUsd = Number(body?.issuanceFeeUsd)
+  if (!Number.isFinite(issuanceFeeUsd) || issuanceFeeUsd < 0) {
+    return { error: json(400, { error: 'Card issuance price must be zero or greater.' }) }
+  }
+  const { data, error } = await supabase
+    .from('card_settings')
+    .upsert({
+      id: 1,
+      cards_enabled: body?.cardsEnabled !== false,
+      issuance_fee_usd: roundUsd(issuanceFeeUsd),
+      issuance_note: String(body?.issuanceNote ?? '').trim().slice(0, 240),
+      updated_at: new Date().toISOString(),
+    })
+    .select()
+    .maybeSingle()
+  if (error) {
+    const missing = isCardSchemaError(error.message)
+    return { error: json(missing ? 503 : 400, { error: missing ? cardSchemaMessage : error.message }) }
+  }
+  return { response: json(200, { settings: cardSettingsRow(data ?? {}) }) }
+}
+
+async function handleMemberCards(email) {
+  const notConfigured = requireBackend()
+  if (notConfigured) return { error: notConfigured }
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { response: json(200, { cards: [] }) }
+  const { data, error } = await supabase
+    .from('cards')
+    .select('*')
+    .eq('member_email', email)
+    .order('created_at', { ascending: true })
+  if (error) {
+    const missing = isCardSchemaError(error.message)
+    return { error: json(missing ? 503 : 500, { error: missing ? cardSchemaMessage : error.message }) }
+  }
+  return { response: json(200, { cards: (data ?? []).map(cardRow) }) }
+}
+
+async function handleMemberCardApply(body) {
+  const notConfigured = requireBackend()
+  if (notConfigured) return { error: notConfigured }
+
+  const email = String(body?.email ?? '').trim().toLowerCase()
+  const label = String(body?.label ?? '').trim().slice(0, 60) || 'Virtual card'
+  const network = cardNetwork(body?.network)
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    return { error: json(400, { error: 'A valid member email is required.' }) }
+  }
+
+  const settingsResult = await loadCardSettings()
+  if (settingsResult.error) {
+    const missing = isCardSchemaError(settingsResult.error.message)
+    return { error: json(missing ? 503 : 500, { error: missing ? cardSchemaMessage : settingsResult.error.message }) }
+  }
+  const settings = settingsResult.settings
+  if (!settings.cardsEnabled) return { error: json(403, { error: 'Card applications are currently paused.' }) }
+
+  const { data: member, error: memberError } = await supabase
+    .from('members')
+    .select('name')
+    .eq('email', email)
+    .maybeSingle()
+  if (memberError) return { error: json(500, { error: memberError.message }) }
+
+  const fee = roundUsd(settings.issuanceFeeUsd)
+  const balance = await handleMemberBalance(email)
+  if (balance === null) return { error: json(500, { error: 'Could not load your account balance.' }) }
+  if (fee > balance + 0.005) {
+    return {
+      error: json(400, {
+        error: `Insufficient balance. This card costs $${fee.toFixed(2)} and your available balance is $${balance.toFixed(2)}.`,
+      }),
+    }
+  }
+
+  const holder = (member?.name?.trim() || nameFromEmail(email)).toUpperCase().slice(0, 40)
+  const { data: card, error: cardError } = await supabase
+    .from('cards')
+    .insert({
+      member_email: email,
+      label,
+      holder,
+      number: normalizeCardNumber('', network),
+      expiry: normalizeCardExpiry(''),
+      frozen: false,
+      network,
+      tint: cardTint(body?.tint) === 'gold' ? 'gold' : network === 'Mastercard' ? 'gold' : 'navy',
+      created_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+    })
+    .select()
+    .maybeSingle()
+  if (cardError) {
+    const missing = isCardSchemaError(cardError.message)
+    return { error: json(missing ? 503 : 400, { error: missing ? cardSchemaMessage : cardError.message }) }
+  }
+
+  let transaction = null
+  if (fee > 0) {
+    const { data: inserted, error: transactionError } = await supabase
+      .from('transactions')
+      .insert({
+        member_email: email,
+        name: `Card activation — ${label}`,
+        datetime: new Date().toISOString(),
+        type: 'debit',
+        status: 'successful',
+        amount: fee,
+        category: 'Cards',
+        affects_balance: true,
+        funding_source: 'balance',
+      })
+      .select()
+      .maybeSingle()
+    if (transactionError) {
+      await supabase.from('cards').delete().eq('id', card.id)
+      return { error: json(400, { error: transactionError.message }) }
+    }
+    transaction = inserted
+  }
+
+  return {
+    response: json(200, {
+      ok: true,
+      card: cardRow(card),
+      fee,
+      balance: roundUsd(Math.max(0, balance - fee)),
+      transaction: transaction ? transactionRow(transaction) : null,
+    }),
+  }
+}
+
+async function handleMemberCardUpdate(id, body) {
+  const notConfigured = requireBackend()
+  if (notConfigured) return { error: notConfigured }
+  const email = String(body?.email ?? '').trim().toLowerCase()
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    return { error: json(400, { error: 'A valid member email is required.' }) }
+  }
+  if (!body || body.frozen === undefined) {
+    return { error: json(400, { error: 'Choose whether to freeze the card.' }) }
+  }
+  const { data, error } = await supabase
+    .from('cards')
+    .update({ frozen: Boolean(body.frozen), updated_at: new Date().toISOString() })
+    .eq('id', id)
+    .eq('member_email', email)
+    .select()
+    .maybeSingle()
+  if (error) {
+    const missing = isCardSchemaError(error.message)
+    return { error: json(missing ? 503 : 400, { error: missing ? cardSchemaMessage : error.message }) }
+  }
+  if (!data) return { error: json(404, { error: 'Card not found.' }) }
+  return { response: json(200, { card: cardRow(data) }) }
+}
+
 // --- Member status (public read for the dashboard) ---------------------------
 // Balance is derived from the member's successful transaction records written
 // by the admin, matching the Worker implementation.
@@ -1052,6 +1289,36 @@ function transactionPayload(body) {
   }
 }
 
+function cardUpdatePayload(body) {
+  const payload = {}
+  if (body?.memberEmail !== undefined) payload.member_email = String(body.memberEmail).trim().toLowerCase()
+  if (body?.label !== undefined) payload.label = String(body.label).trim() || 'Virtual card'
+  if (body?.holder !== undefined) payload.holder = String(body.holder).trim().toUpperCase().slice(0, 40)
+  if (body?.number !== undefined) payload.number = normalizeCardNumber(body.number, body?.network)
+  if (body?.expiry !== undefined) payload.expiry = normalizeCardExpiry(body.expiry)
+  if (body?.frozen !== undefined) payload.frozen = Boolean(body.frozen)
+  if (body?.network !== undefined) payload.network = cardNetwork(body.network)
+  if (body?.tint !== undefined) payload.tint = cardTint(body.tint)
+  payload.updated_at = new Date().toISOString()
+  return payload
+}
+
+function cardCreatePayload(body) {
+  const network = cardNetwork(body?.network)
+  return {
+    member_email: String(body?.memberEmail ?? '').trim().toLowerCase(),
+    label: String(body?.label ?? '').trim() || 'Virtual card',
+    holder: String(body?.holder ?? '').trim().toUpperCase().slice(0, 40),
+    number: normalizeCardNumber(body?.number, network),
+    expiry: normalizeCardExpiry(body?.expiry),
+    frozen: Boolean(body?.frozen),
+    network,
+    tint: cardTint(body?.tint) === 'gold' ? 'gold' : 'navy',
+    created_at: new Date().toISOString(),
+    updated_at: new Date().toISOString(),
+  }
+}
+
 // --- Main handler -----------------------------------------------------------
 export default async function handler(request) {
   if (request.method === 'OPTIONS') {
@@ -1070,6 +1337,24 @@ export default async function handler(request) {
   }
   if (route === 'crypto/settings' && method === 'GET') {
     const result = await handleCryptoSettingsGet()
+    return result.error ?? result.response
+  }
+  if (route === 'cards/settings' && method === 'GET') {
+    const result = await handleCardSettingsGet()
+    return result.error ?? result.response
+  }
+  if (route === 'members/cards' && method === 'GET') {
+    const email = String(new URL(request.url).searchParams.get('email') ?? '').trim().toLowerCase()
+    const result = await handleMemberCards(email)
+    return result.error ?? result.response
+  }
+  if (route === 'members/cards' && method === 'POST') {
+    const result = await handleMemberCardApply(body)
+    return result.error ?? result.response
+  }
+  if (/^members\/cards\/[^/]+$/.test(route) && (method === 'PUT' || method === 'PATCH')) {
+    const id = route.split('/')[2]
+    const result = await handleMemberCardUpdate(id, body)
     return result.error ?? result.response
   }
   if (route === 'members/investments' && method === 'GET') {
@@ -1134,6 +1419,15 @@ export default async function handler(request) {
   }
   if (route === 'crypto-settings' && method === 'PUT') {
     const result = await handleCryptoSettingsPut(body)
+    return result.error ?? result.response
+  }
+
+  if (route === 'card-settings' && method === 'GET') {
+    const result = await handleCardSettingsGet()
+    return result.error ?? result.response
+  }
+  if (route === 'card-settings' && method === 'PUT') {
+    const result = await handleCardSettingsPut(body)
     return result.error ?? result.response
   }
 
@@ -1251,6 +1545,25 @@ export default async function handler(request) {
     }
     if (method === 'DELETE' && id) {
       const result = await remove('transactions', id)
+      return result.error ?? result.response
+    }
+  }
+
+  if (resource === 'cards') {
+    if (method === 'GET' && !id) {
+      const result = await list('cards', cardRow, 'created_at')
+      return result.error ?? result.response
+    }
+    if (method === 'POST' && !id) {
+      const result = await create('cards', cardCreatePayload(body))
+      return result.error ?? result.response
+    }
+    if (method === 'PUT' && id) {
+      const result = await update('cards', id, cardUpdatePayload(body))
+      return result.error ?? result.response
+    }
+    if (method === 'DELETE' && id) {
+      const result = await remove('cards', id)
       return result.error ?? result.response
     }
   }

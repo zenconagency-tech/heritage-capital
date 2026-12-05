@@ -65,6 +65,26 @@ export type TransactionRecord = {
   createdAt: string
 }
 
+export type CardSettingsRecord = {
+  cardsEnabled: boolean
+  issuanceFeeUsd: number
+  issuanceNote: string
+}
+
+export type AdminCardRecord = {
+  id: string
+  memberEmail: string
+  label: string
+  holder: string
+  number: string
+  expiry: string
+  frozen: boolean
+  network: 'VISA' | 'Mastercard'
+  tint: 'navy' | 'gold'
+  createdAt: string
+  updatedAt: string
+}
+
 type ApiError = { status: number; message: string }
 
 async function request<T>(
@@ -247,6 +267,43 @@ export async function updateAdminCryptoSettings(payload: CryptoSettingsRecord) {
     method: 'PUT',
     body: JSON.stringify(payload),
   })
+}
+
+// --- Cards ------------------------------------------------------------------
+export async function fetchAdminCardSettings() {
+  return request<{ settings: CardSettingsRecord }>('/api/admin/card-settings')
+}
+
+export async function updateAdminCardSettings(payload: CardSettingsRecord) {
+  return request<{ settings: CardSettingsRecord }>('/api/admin/card-settings', {
+    method: 'PUT',
+    body: JSON.stringify(payload),
+  })
+}
+
+export async function listCards() {
+  return request<AdminCardRecord[]>('/api/admin/cards')
+}
+
+export async function createCard(payload: Omit<AdminCardRecord, 'id' | 'createdAt' | 'updatedAt'>) {
+  return request<AdminCardRecord>('/api/admin/cards', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  })
+}
+
+export async function updateCard(
+  id: string,
+  payload: Partial<Omit<AdminCardRecord, 'id' | 'createdAt' | 'updatedAt'>>,
+) {
+  return request<AdminCardRecord>(`/api/admin/cards/${id}`, {
+    method: 'PUT',
+    body: JSON.stringify(payload),
+  })
+}
+
+export async function deleteCard(id: string) {
+  return request<{ success: boolean }>(`/api/admin/cards/${id}`, { method: 'DELETE' })
 }
 
 // --- Transactions -----------------------------------------------------------

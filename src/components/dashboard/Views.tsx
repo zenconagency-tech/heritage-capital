@@ -29,7 +29,7 @@ import {
 import { useDashboard } from './context'
 import type { CardRecord, LoanApplication } from './context'
 import { CryptoActions } from './CryptoActions'
-import { ProgressBar, ZelleMark } from './ui'
+import { Modal, ProgressBar, ZelleMark } from './ui'
 import { cn } from './utils'
 import { DashboardHome, VirtualCard } from './Main'
 
@@ -382,7 +382,43 @@ export function InternationalView() {
 }
 
 export function CardsView() {
-  const { cards, addCard } = useDashboard()
+  const { cards, applyCard, cardSettings, money, fiat } = useDashboard()
+  const [applicationOpen, setApplicationOpen] = useState(false)
+  const [label, setLabel] = useState('Virtual card')
+  const [network, setNetwork] = useState<'VISA' | 'Mastercard'>('VISA')
+  const [applicationError, setApplicationError] = useState('')
+  const [submitting, setSubmitting] = useState(false)
+  const fee = Math.round(cardSettings.issuanceFeeUsd * 100) / 100
+  const canAfford = fee <= fiat + 0.005
+  const applicationButtonLabel = cardSettings.cardsEnabled ? 'Apply for a card' : 'Applications paused'
+
+  const openApplication = () => {
+    setApplicationError('')
+    setApplicationOpen(true)
+  }
+
+  const submitApplication = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    if (!cardSettings.cardsEnabled) {
+      setApplicationError('Card applications are currently paused.')
+      return
+    }
+    if (!canAfford) {
+      setApplicationError(`You need ${money(fee)} in available balance to activate this card.`)
+      return
+    }
+    setSubmitting(true)
+    const result = await applyCard({ label, network })
+    setSubmitting(false)
+    if (!result.ok) {
+      setApplicationError(result.error ?? 'Card application could not be completed.')
+      return
+    }
+    setApplicationOpen(false)
+    setLabel('Virtual card')
+    setApplicationError('')
+  }
+
   return (
     <div className="space-y-6">
       <div className="grid gap-6 lg:grid-cols-[1.5fr_1fr]">
@@ -393,19 +429,49 @@ export function CardsView() {
             ))}
             <button
               type="button"
-              onClick={addCard}
-              className="flex min-h-[220px] flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-brand-200 text-brand-500 transition hover:border-brand-400 hover:text-brand-600 dark:border-white/15 dark:text-brand-400 dark:hover:border-brand-400/50 dark:hover:text-brand-200"
+              onClick={openApplication}
+              disabled={!cardSettings.cardsEnabled}
+              className="flex min-h-[220px] flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-brand-200 text-brand-500 transition hover:border-brand-400 hover:text-brand-600 disabled:cursor-not-allowed disabled:opacity-60 dark:border-white/15 dark:text-brand-400 dark:hover:border-brand-400/50 dark:hover:text-brand-200"
             >
               <span className="grid size-11 place-items-center rounded-full bg-brand-50 dark:bg-white/10">
                 <Plus className="size-5" aria-hidden="true" />
               </span>
-              <span className="text-sm font-semibold">Create a virtual card</span>
-              <span className="text-[11px]">Instantly issued</span>
+              <span className="text-sm font-semibold">{applicationButtonLabel}</span>
+              <span className="text-[11px]">
+                {cardSettings.cardsEnabled ? (fee > 0 ? `${money(fee)} activation fee` : 'Free issuance') : 'Check back soon'}
+              </span>
             </button>
           </div>
         </div>
 
         <div className="space-y-6">
+          <Panel title="Apply for a card" subtitle="Virtual card issued instantly">
+            <div className="mt-4 space-y-2 rounded-xl bg-sand-50 px-3.5 py-3 text-sm dark:bg-white/5">
+              <div className="flex items-center justify-between gap-3">
+                <span className="text-brand-500 dark:text-brand-400">Card price</span>
+                <span className="font-semibold text-brand-950 dark:text-white">{fee > 0 ? money(fee) : 'Free'}</span>
+              </div>
+              <div className="flex items-center justify-between gap-3">
+                <span className="text-brand-500 dark:text-brand-400">Available balance</span>
+                <span className="font-semibold text-brand-950 dark:text-white">{money(fiat)}</span>
+              </div>
+              <div className="flex items-center justify-between gap-3 border-t border-brand-100 pt-2 dark:border-white/10">
+                <span className="text-brand-500 dark:text-brand-400">Balance after activation</span>
+                <span className={cn('font-semibold', canAfford ? 'text-brand-950 dark:text-white' : 'text-rose-600')}>
+                  {money(Math.max(0, fiat - fee))}
+                </span>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={openApplication}
+              disabled={!cardSettings.cardsEnabled}
+              className="mt-4 w-full rounded-xl bg-brand-950 px-4 py-3 text-sm font-semibold text-white transition hover:bg-brand-800 disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              {applicationButtonLabel}
+            </button>
+            <p className="mt-3 text-[11px] leading-5 text-brand-500 dark:text-brand-400">{cardSettings.issuanceNote}</p>
+          </Panel>
           <Panel title="Card controls" subtitle="Applies to your active card">
             <div className="mt-4 space-y-2">
               {[
@@ -438,6 +504,89 @@ export function CardsView() {
           </Panel>
         </div>
       </div>
+
+      <Modal open={applicationOpen} onClose={() => setApplicationOpen(false)} label="Apply for a card">
+        <form onSubmit={submitApplication} className="p-6 sm:p-7">
+          <h2 className="font-display text-xl font-semibold text-brand-950 dark:text-white">Apply for a card</h2>
+          <p className="mt-1 text-sm text-brand-500 dark:text-brand-400">
+            The activation price is charged to your available balance when the card is issued.
+          </p>
+
+          <div className="mt-5 grid gap-4">
+            <div>
+              <label htmlFor="card-label" className="block text-sm font-semibold text-brand-800 dark:text-slate-200">
+                Card name
+              </label>
+              <input
+                id="card-label"
+                className={inputClass}
+                value={label}
+                maxLength={60}
+                onChange={(event) => setLabel(event.target.value)}
+              />
+            </div>
+            <div>
+              <label htmlFor="card-network" className="block text-sm font-semibold text-brand-800 dark:text-slate-200">
+                Card network
+              </label>
+              <select
+                id="card-network"
+                className={inputClass}
+                value={network}
+                onChange={(event) => setNetwork(event.target.value === 'Mastercard' ? 'Mastercard' : 'VISA')}
+              >
+                <option value="VISA">VISA</option>
+                <option value="Mastercard">Mastercard</option>
+              </select>
+            </div>
+          </div>
+
+          <div className="mt-5 space-y-2 rounded-xl bg-sand-50 px-4 py-3 text-sm dark:bg-white/5">
+            <div className="flex items-center justify-between gap-3">
+              <span className="text-brand-500 dark:text-brand-400">Activation price</span>
+              <span className="font-semibold text-brand-950 dark:text-white">{fee > 0 ? money(fee) : 'Free'}</span>
+            </div>
+            <div className="flex items-center justify-between gap-3">
+              <span className="text-brand-500 dark:text-brand-400">Available balance</span>
+              <span className="font-semibold text-brand-950 dark:text-white">{money(fiat)}</span>
+            </div>
+            <div className="flex items-center justify-between gap-3 border-t border-brand-100 pt-2 dark:border-white/10">
+              <span className="text-brand-500 dark:text-brand-400">Balance after activation</span>
+              <span className={cn('font-semibold', canAfford ? 'text-brand-950 dark:text-white' : 'text-rose-600')}>
+                {money(Math.max(0, fiat - fee))}
+              </span>
+            </div>
+          </div>
+
+          {!canAfford && (
+            <p role="alert" className="mt-3 rounded-xl bg-rose-50 px-3.5 py-2.5 text-xs font-medium text-rose-700">
+              Your available balance is below the card price.
+            </p>
+          )}
+          {applicationError && (
+            <p role="alert" className="mt-3 rounded-xl bg-rose-50 px-3.5 py-2.5 text-xs font-medium text-rose-700">
+              {applicationError}
+            </p>
+          )}
+
+          <div className="mt-5 flex flex-col gap-2 sm:flex-row sm:justify-end">
+            <button
+              type="button"
+              onClick={() => setApplicationOpen(false)}
+              className="rounded-xl border border-brand-200 px-4 py-2.5 text-sm font-semibold text-brand-700 transition hover:bg-brand-50 dark:border-white/15 dark:text-slate-200 dark:hover:bg-white/10"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={submitting || !cardSettings.cardsEnabled || !canAfford}
+              className="rounded-xl bg-brand-950 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-brand-800 disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              {submitting ? 'Activating…' : 'Apply and activate card'}
+            </button>
+          </div>
+        </form>
+      </Modal>
     </div>
   )
 }
@@ -1044,7 +1193,7 @@ const faqs = [
   { q: 'How do I reset my password?', a: 'Open Settings, then Security, and choose “Reset password”. We will email a secure link that expires in 15 minutes.' },
   { q: 'When do Zelle transfers arrive?', a: 'Most Zelle transfers arrive within minutes. If your recipient is not enrolled yet, they will receive a claim link by email or SMS.' },
   { q: 'Are my deposits insured?', a: 'Yes. Cash deposits are FDIC insured up to $250,000 per depositor, per ownership category, through our partner bank.' },
-  { q: 'How do I add a new card?', a: 'Go to Cards and select “Create a virtual card”. A new card is issued instantly and can be frozen at any time.' },
+  { q: 'How do I add a new card?', a: 'Go to Cards, select “Apply for a card”, and confirm the activation price. The fee is debited from your available balance and the card is issued instantly.' },
 ]
 
 export function SupportView() {

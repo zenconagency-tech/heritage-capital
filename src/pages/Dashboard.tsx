@@ -4,7 +4,10 @@ import { useAuth } from '../context/authStore'
 import { DashboardContext, localeOptions } from '../components/dashboard/context'
 import type {
   AddMoneyInput,
+  CardApplicationInput,
+  CardApplicationResult,
   CardRecord,
+  CardSettings,
   ChatMessage,
   CryptoHolding,
   CryptoSendInput,
@@ -30,13 +33,18 @@ import { Sidebar, TopBar } from '../components/dashboard/Shell'
 import { ChatPanel, DashboardModals } from '../components/dashboard/Modals'
 import { DashboardView, ViewFooter } from '../components/dashboard/Views'
 import {
+  applyMemberCard,
+  defaultCardSettings,
   defaultCryptoSettings,
+  fetchCardSettings,
   fetchCryptoSettings,
+  fetchMemberCards,
   fetchMemberInvestments,
   fetchMemberStatus,
   fetchMemberTransactions,
   sendMemberCrypto,
   tradeMemberCrypto,
+  updateMemberCard,
 } from '../services/contentApi'
 import type { MemberTransaction } from '../services/contentApi'
 
@@ -53,29 +61,6 @@ function displayNameFromEmail(email: string) {
     .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
     .join(' ')
 }
-
-const initialCards: CardRecord[] = [
-  {
-    id: 'card-1',
-    label: 'Heritage Business',
-    holder: '',
-    number: '4024007194828644',
-    expiry: '08/29',
-    frozen: false,
-    network: 'VISA',
-    tint: 'navy',
-  },
-  {
-    id: 'card-2',
-    label: 'Operations',
-    holder: '',
-    number: '5312449820181122',
-    expiry: '03/28',
-    frozen: false,
-    network: 'Mastercard',
-    tint: 'gold',
-  },
-]
 
 const initialNotifications: NotificationRecord[] = [
   { id: 'n1', title: 'Welcome to Heritage Capital', body: 'Your dashboard is ready. Review your accounts and recent activity.', time: 'Just now', read: false },
@@ -120,6 +105,7 @@ export function Dashboard() {
   const [fiat, setFiat] = useState(0)
   const [holdings, setHoldings] = useState<CryptoHolding[]>([])
   const [cryptoSettings, setCryptoSettings] = useState<CryptoSettings>(defaultCryptoSettings)
+  const [cardSettings, setCardSettings] = useState<CardSettings>(defaultCardSettings)
 
   const [displayName, setDisplayName] = useState('')
   const [email, setEmail] = useState(session?.email ?? '')
@@ -127,7 +113,7 @@ export function Dashboard() {
   const [routingNumber, setRoutingNumber] = useState('')
 
   const [transactions, setTransactions] = useState<Transaction[]>([])
-  const [cards, setCards] = useState<CardRecord[]>(initialCards)
+  const [cards, setCards] = useState<CardRecord[]>([])
   const [notifications, setNotifications] = useState<NotificationRecord[]>(initialNotifications)
   const [loans, setLoans] = useState<LoanApplication[]>(initialLoans)
   const [chatOpen, setChatOpen] = useState(false)
@@ -157,14 +143,20 @@ export function Dashboard() {
       fetchMemberInvestments(memberEmail),
       fetchMemberTransactions(memberEmail),
       fetchCryptoSettings(),
-    ]).then(([status, investments, memberTransactions, settings]) => {
+      fetchMemberCards(memberEmail),
+      fetchCardSettings(),
+    ]).then(([status, investments, memberTransactions, settings, memberCards, cardPolicy]) => {
       if (!active) return
 
       const memberName = status.name.trim() || displayNameFromEmail(memberEmail)
       setDisplayName((current) => current || memberName)
-      setCards((current) =>
-        current.map((card) => (card.holder ? card : { ...card, holder: memberName.toUpperCase() })),
+      setCards(
+        memberCards.map((card) => ({
+          ...card,
+          holder: card.holder || memberName.toUpperCase(),
+        })),
       )
+      setCardSettings(cardPolicy)
       setEmail((current) => (status.email ? status.email : current))
       setAccountNumber(status.accountNumber ?? '')
       setRoutingNumber(status.routingNumber ?? '')
@@ -313,30 +305,85 @@ export function Dashboard() {
     showToast(`Request for ${money(amount)} sent to ${from}`)
   }
 
-  const toggleFreeze = (id: string) => {
+  const toggleFreeze = async (id: string) => {
     const card = cards.find((item) => item.id === id)
     if (!card) return
-    setCards((current) => current.map((item) => (item.id === id ? { ...item, frozen: !item.frozen } : item)))
-    showToast(`${card.label} ${card.frozen ? 'unfrozen' : 'frozen'}`)
+    const memberEmail = (session?.email ?? email).trim().toLowerCase()
+    const frozen = !card.frozen
+    setCards((current) => current.map((item) => (item.id === id ? { ...item, frozen } : item)))
+    if (!memberEmail) {
+      showToast('Sign in again to update this card.')
+      return
+    }
+    const result = await updateMemberCard({ email: memberEmail, id, frozen })
+    if (result.data?.card) {
+      setCards((current) => current.map((item) => (item.id === id ? result.data!.card : item)))
+    } else if (result.error && (result.error.status !== 0 || !import.meta.env.DEV)) {
+      setCards((current) => current.map((item) => (item.id === id ? card : item)))
+      showToast(result.error.message)
+      return
+    }
+    showToast(`${card.label} ${frozen ? 'frozen' : 'unfrozen'}`)
   }
 
-  const addCard = () => {
-    const number = `4${Array.from({ length: 15 }, () => Math.floor(Math.random() * 10)).join('')}`
+  const applyCard = async ({ label, network }: CardApplicationInput): Promise<CardApplicationResult> => {
+    const memberEmail = (session?.email ?? email).trim().toLowerCase()
+    if (!memberEmail) return { ok: false, error: 'Sign in again to apply for a card.' }
+    if (!cardSettings.cardsEnabled) return { ok: false, error: 'Card applications are currently paused.' }
+    const fee = Math.round(cardSettings.issuanceFeeUsd * 100) / 100
+    if (fee > fiat + 0.005) {
+      return {
+        ok: false,
+        error: `Insufficient balance. This card costs ${money(fee)} and your available balance is ${money(fiat)}.`,
+      }
+    }
+
+    const cardLabel = label.trim() || 'Virtual card'
+    const result = await applyMemberCard({ email: memberEmail, label: cardLabel, network })
+    if (result.data?.card) {
+      const applied = result.data
+      setCards((current) => [...current, applied.card])
+      setFiat((current) => (Number.isFinite(applied.balance) ? applied.balance : Math.max(0, current - fee)))
+      if (applied.transaction) {
+        addTransaction({
+          name: applied.transaction.name,
+          category: applied.transaction.category || 'Cards',
+          amount: Number(applied.transaction.amount) || 0,
+          type: applied.transaction.type,
+        })
+      } else if (fee > 0) {
+        addTransaction({ name: `Card activation — ${cardLabel}`, category: 'Cards', amount: fee, type: 'debit' })
+      }
+      pushNotification('New card issued', `${applied.card.label} is active${fee > 0 ? ` and ${money(fee)} was debited from your balance` : ''}.`)
+      showToast(`${applied.card.label} activated`)
+      return { ok: true, fee: applied.fee }
+    }
+    if (result.error && result.error.status !== 0) return { ok: false, error: result.error.message }
+    if (!import.meta.env.DEV) {
+      return { ok: false, error: result.error?.message ?? 'Card application could not be completed.' }
+    }
+
     const now = new Date()
     const expiry = `${String(now.getMonth() + 1).padStart(2, '0')}/${String((now.getFullYear() + 4) % 100).padStart(2, '0')}`
+    const prefix = network === 'Mastercard' ? '5' : '4'
     const card: CardRecord = {
       id: makeId(),
-      label: `Virtual card ${cards.length + 1}`,
+      label: cardLabel,
       holder: resolvedDisplayName.toUpperCase(),
-      number,
+      number: prefix + Array.from({ length: 15 }, () => Math.floor(Math.random() * 10)).join(''),
       expiry,
       frozen: false,
-      network: 'VISA',
-      tint: cards.length % 2 === 0 ? 'navy' : 'gold',
+      network,
+      tint: network === 'Mastercard' ? 'gold' : 'navy',
     }
     setCards((current) => [...current, card])
-    pushNotification('New card issued', `${card.label} is ready to use immediately.`)
-    showToast(`${card.label} created`)
+    setFiat((current) => Math.max(0, current - fee))
+    if (fee > 0) {
+      addTransaction({ name: `Card activation — ${cardLabel}`, category: 'Cards', amount: fee, type: 'debit' })
+    }
+    pushNotification('New card issued', `${card.label} is active${fee > 0 ? ` and ${money(fee)} was debited from your balance` : ''}.`)
+    showToast(`${card.label} activated`)
+    return { ok: true, fee }
   }
 
   const tradeCrypto = async ({
@@ -618,6 +665,7 @@ export function Dashboard() {
         cryptoSettings,
         transactions,
         cards,
+        cardSettings,
         notifications,
         loans,
         theme,
@@ -644,7 +692,7 @@ export function Dashboard() {
         payBill,
         requestMoney,
         toggleFreeze,
-        addCard,
+        applyCard,
         tradeCrypto,
         sendCrypto,
         applyLoan,
