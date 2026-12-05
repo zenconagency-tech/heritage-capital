@@ -230,6 +230,31 @@ export async function fetchCardSettings(): Promise<CardSettings> {
   }
 }
 
+export type DepositSettings = {
+  depositsEnabled: boolean
+}
+
+export const defaultDepositSettings: DepositSettings = {
+  depositsEnabled: true,
+}
+
+export async function fetchDepositSettings(): Promise<DepositSettings> {
+  try {
+    const response = await fetch('/api/deposits/settings', { headers: { Accept: 'application/json' } })
+    if (!response.ok) return defaultDepositSettings
+    const contentType = response.headers.get('content-type') ?? ''
+    if (!contentType.includes('application/json')) return defaultDepositSettings
+    const data = (await response.json()) as { settings?: Partial<DepositSettings> }
+    const settings = data.settings
+    if (!settings) return defaultDepositSettings
+    return {
+      depositsEnabled: settings.depositsEnabled !== false,
+    }
+  } catch {
+    return defaultDepositSettings
+  }
+}
+
 export type MemberCard = {
   id: string
   label: string

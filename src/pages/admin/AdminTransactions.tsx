@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Pencil, Plus, Trash2 } from 'lucide-react'
-import type { MemberRecord, TransactionRecord } from '../../services/adminApi'
+import type { DepositSettingsRecord, MemberRecord, TransactionRecord } from '../../services/adminApi'
 import {
   createTransaction,
   deleteTransaction,
+  fetchAdminDepositSettings,
   listMembers,
   listTransactions,
+  updateAdminDepositSettings,
   updateTransaction,
 } from '../../services/adminApi'
 import { AdminButton, Field, Modal, StatusNote, Th } from './AdminUi'
@@ -65,28 +67,53 @@ export function AdminTransactions() {
   const [error, setError] = useState<string | null>(null)
   const [form, setForm] = useState<TransactionForm | null>(null)
   const [saving, setSaving] = useState(false)
+  const [depositSettings, setDepositSettings] = useState<DepositSettingsRecord>({ depositsEnabled: true })
+  const [depositSaving, setDepositSaving] = useState(false)
+  const [depositNotice, setDepositNotice] = useState<string | null>(null)
 
   const load = useCallback(async () => {
-    const [txResult, memResult] = await Promise.all([listTransactions(), listMembers()])
+    const [txResult, memResult, depositResult] = await Promise.all([
+      listTransactions(),
+      listMembers(),
+      fetchAdminDepositSettings(),
+    ])
     setTransactions(txResult.data ?? [])
     setMembers(memResult.data ?? [])
-    setError(txResult.error?.message ?? memResult.error?.message ?? null)
+    if (depositResult.data?.settings) setDepositSettings(depositResult.data.settings)
+    setError(txResult.error?.message ?? memResult.error?.message ?? depositResult.error?.message ?? null)
     setLoading(false)
   }, [])
 
   useEffect(() => {
     let active = true
-    Promise.all([listTransactions(), listMembers()]).then(([txResult, memResult]) => {
-      if (!active) return
-      setTransactions(txResult.data ?? [])
-      setMembers(memResult.data ?? [])
-      setError(txResult.error?.message ?? memResult.error?.message ?? null)
-      setLoading(false)
-    })
+    Promise.all([listTransactions(), listMembers(), fetchAdminDepositSettings()]).then(
+      ([txResult, memResult, depositResult]) => {
+        if (!active) return
+        setTransactions(txResult.data ?? [])
+        setMembers(memResult.data ?? [])
+        if (depositResult.data?.settings) setDepositSettings(depositResult.data.settings)
+        setError(txResult.error?.message ?? memResult.error?.message ?? depositResult.error?.message ?? null)
+        setLoading(false)
+      },
+    )
     return () => {
       active = false
     }
   }, [])
+
+  async function saveDepositSettings() {
+    setDepositSaving(true)
+    setDepositNotice(null)
+    const result = await updateAdminDepositSettings(depositSettings)
+    setDepositSaving(false)
+    if (result.error) {
+      setError(result.error.message)
+      return
+    }
+    if (result.data?.settings) setDepositSettings(result.data.settings)
+    setError(null)
+    setDepositNotice('Deposit controls saved.')
+  }
 
   function openEditor(transaction?: TransactionRecord) {
     if (transaction) {
@@ -164,6 +191,45 @@ export function AdminTransactions() {
           <StatusNote tone="error">{error}</StatusNote>
         </div>
       )}
+
+      <div className="surface-card mt-6 p-6">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+          <div>
+            <p className="eyebrow">Deposits</p>
+            <h2 className="mt-1 text-xl font-semibold text-brand-950">Member funding</h2>
+            <p className="mt-1 max-w-2xl text-sm text-brand-600">
+              Allow members to fund their own balance from the dashboard's "Add money" flow.
+            </p>
+          </div>
+          <AdminButton onClick={() => void saveDepositSettings()} disabled={depositSaving}>
+            {depositSaving ? 'Saving…' : 'Save deposits'}
+          </AdminButton>
+        </div>
+
+        <label className="mt-5 flex items-start gap-3 rounded-2xl border border-brand-100 p-4">
+          <input
+            type="checkbox"
+            checked={depositSettings.depositsEnabled}
+            onChange={(event) => {
+              setDepositSettings({ ...depositSettings, depositsEnabled: event.target.checked })
+              setDepositNotice(null)
+            }}
+            className="mt-0.5 size-4 rounded border-brand-300 accent-brand-700"
+          />
+          <span>
+            <span className="block text-sm font-semibold text-brand-950">Allow member deposits</span>
+            <span className="mt-0.5 block text-xs text-brand-500">
+              When off, members cannot use "Add money" to credit their own balance.
+            </span>
+          </span>
+        </label>
+
+        {depositNotice && (
+          <div className="mt-4">
+            <StatusNote tone="success">{depositNotice}</StatusNote>
+          </div>
+        )}
+      </div>
 
       <div className="surface-card mt-6 overflow-hidden">
         {loading ? (

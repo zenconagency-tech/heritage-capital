@@ -826,6 +826,57 @@ async function handleCardSettingsPut(body) {
   return { response: json(200, { settings: cardSettingsRow(data ?? {}) }) }
 }
 
+// --- Deposit settings -------------------------------------------------------
+const isDepositSchemaError = (message) =>
+  /deposit_settings|deposits_enabled|schema cache|does not exist/i.test(message ?? '')
+
+const depositSchemaMessage =
+  'Deposit schema is missing. Run supabase/deposit-settings-migration.sql in the Supabase SQL editor, then retry.'
+
+const defaultDepositSettings = {
+  depositsEnabled: true,
+}
+
+const depositSettingsRow = (row) => ({
+  depositsEnabled: row.deposits_enabled !== false,
+})
+
+async function loadDepositSettings() {
+  const { data, error } = await supabase.from('deposit_settings').select('*').eq('id', 1).maybeSingle()
+  if (error) return { error }
+  return { settings: data ? depositSettingsRow(data) : defaultDepositSettings }
+}
+
+async function handleDepositSettingsGet() {
+  const notConfigured = requireBackend()
+  if (notConfigured) return { error: notConfigured }
+  const result = await loadDepositSettings()
+  if (result.error) {
+    const missing = isDepositSchemaError(result.error.message)
+    return { error: json(missing ? 503 : 500, { error: missing ? depositSchemaMessage : result.error.message }) }
+  }
+  return { response: json(200, { settings: result.settings }) }
+}
+
+async function handleDepositSettingsPut(body) {
+  const notConfigured = requireBackend()
+  if (notConfigured) return { error: notConfigured }
+  const { data, error } = await supabase
+    .from('deposit_settings')
+    .upsert({
+      id: 1,
+      deposits_enabled: body?.depositsEnabled !== false,
+      updated_at: new Date().toISOString(),
+    })
+    .select()
+    .maybeSingle()
+  if (error) {
+    const missing = isDepositSchemaError(error.message)
+    return { error: json(missing ? 503 : 400, { error: missing ? depositSchemaMessage : error.message }) }
+  }
+  return { response: json(200, { settings: data ? depositSettingsRow(data) : defaultDepositSettings }) }
+}
+
 async function handleMemberCards(email) {
   const notConfigured = requireBackend()
   if (notConfigured) return { error: notConfigured }
@@ -979,6 +1030,15 @@ async function handleMemberDeposit(body) {
   }
   if (amountUsd > 250000) {
     return { error: json(400, { error: 'Single deposits are limited to $250,000.' }) }
+  }
+
+  const settingsResult = await loadDepositSettings()
+  if (settingsResult.error) {
+    const missing = isDepositSchemaError(settingsResult.error.message)
+    return { error: json(missing ? 503 : 500, { error: missing ? depositSchemaMessage : settingsResult.error.message }) }
+  }
+  if (!settingsResult.settings.depositsEnabled) {
+    return { error: json(403, { error: 'Deposits are currently paused.' }) }
   }
 
   const { data: transaction, error } = await supabase
@@ -1390,6 +1450,10 @@ export default async function handler(request) {
     const result = await handleCardSettingsGet()
     return result.error ?? result.response
   }
+  if (route === 'deposits/settings' && method === 'GET') {
+    const result = await handleDepositSettingsGet()
+    return result.error ?? result.response
+  }
   if (route === 'members/cards' && method === 'GET') {
     const email = String(new URL(request.url).searchParams.get('email') ?? '').trim().toLowerCase()
     const result = await handleMemberCards(email)
@@ -1479,6 +1543,15 @@ export default async function handler(request) {
   }
   if (route === 'card-settings' && method === 'PUT') {
     const result = await handleCardSettingsPut(body)
+    return result.error ?? result.response
+  }
+
+  if (route === 'deposit-settings' && method === 'GET') {
+    const result = await handleDepositSettingsGet()
+    return result.error ?? result.response
+  }
+  if (route === 'deposit-settings' && method === 'PUT') {
+    const result = await handleDepositSettingsPut(body)
     return result.error ?? result.response
   }
 

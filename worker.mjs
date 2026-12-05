@@ -879,6 +879,57 @@ async function handleCardSettingsPut(supabase, body) {
   return json(200, { settings: cardSettingsRow(data ?? {}) })
 }
 
+// --- Deposit settings -------------------------------------------------------
+const isDepositSchemaError = (message) =>
+  /deposit_settings|deposits_enabled|schema cache|does not exist/i.test(message ?? '')
+
+const depositSchemaMessage =
+  'Deposit schema is missing. Run supabase/deposit-settings-migration.sql in the Supabase SQL editor, then retry.'
+
+const defaultDepositSettings = {
+  depositsEnabled: true,
+}
+
+const depositSettingsRow = (row) => ({
+  depositsEnabled: row.deposits_enabled !== false,
+})
+
+async function loadDepositSettings(supabase) {
+  const { data, error } = await supabase.from('deposit_settings').select('*').eq('id', 1).maybeSingle()
+  if (error) return { error }
+  return { settings: data ? depositSettingsRow(data) : defaultDepositSettings }
+}
+
+async function handleDepositSettingsGet(supabase) {
+  const notConfigured = requireBackend(supabase)
+  if (notConfigured) return notConfigured
+  const result = await loadDepositSettings(supabase)
+  if (result.error) {
+    const missing = isDepositSchemaError(result.error.message)
+    return json(missing ? 503 : 500, { error: missing ? depositSchemaMessage : result.error.message })
+  }
+  return json(200, { settings: result.settings })
+}
+
+async function handleDepositSettingsPut(supabase, body) {
+  const notConfigured = requireBackend(supabase)
+  if (notConfigured) return notConfigured
+  const { data, error } = await supabase
+    .from('deposit_settings')
+    .upsert({
+      id: 1,
+      deposits_enabled: body?.depositsEnabled !== false,
+      updated_at: new Date().toISOString(),
+    })
+    .select()
+    .maybeSingle()
+  if (error) {
+    const missing = isDepositSchemaError(error.message)
+    return json(missing ? 503 : 400, { error: missing ? depositSchemaMessage : error.message })
+  }
+  return json(200, { settings: data ? depositSettingsRow(data) : defaultDepositSettings })
+}
+
 async function handleMemberCards(supabase, email) {
   const notConfigured = requireBackend(supabase)
   if (notConfigured) return notConfigured
@@ -1019,6 +1070,15 @@ async function handleMemberDeposit(supabase, body) {
     return json(400, { error: 'Enter an amount greater than zero.' })
   }
   if (amountUsd > 250000) return json(400, { error: 'Single deposits are limited to $250,000.' })
+
+  const settingsResult = await loadDepositSettings(supabase)
+  if (settingsResult.error) {
+    const missing = isDepositSchemaError(settingsResult.error.message)
+    return json(missing ? 503 : 500, { error: missing ? depositSchemaMessage : settingsResult.error.message })
+  }
+  if (!settingsResult.settings.depositsEnabled) {
+    return json(403, { error: 'Deposits are currently paused.' })
+  }
 
   const { data: transaction, error } = await supabase
     .from('transactions')
@@ -1374,6 +1434,7 @@ async function handleApi(request, env, url) {
   if (url.pathname === '/api/members/track' && method === 'POST') return trackMember(supabase, body)
   if (url.pathname === '/api/crypto/settings' && method === 'GET') return handleCryptoSettingsGet(supabase)
   if (url.pathname === '/api/cards/settings' && method === 'GET') return handleCardSettingsGet(supabase)
+  if (url.pathname === '/api/deposits/settings' && method === 'GET') return handleDepositSettingsGet(supabase)
   if (url.pathname === '/api/members/cards' && method === 'GET') {
     const email = String(url.searchParams.get('email') ?? '').trim().toLowerCase()
     return handleMemberCards(supabase, email)
@@ -1438,6 +1499,12 @@ async function handleApi(request, env, url) {
   }
   if (url.pathname === '/api/admin/card-settings' && method === 'PUT') {
     return handleCardSettingsPut(supabase, body)
+  }
+  if (url.pathname === '/api/admin/deposit-settings' && method === 'GET') {
+    return handleDepositSettingsGet(supabase)
+  }
+  if (url.pathname === '/api/admin/deposit-settings' && method === 'PUT') {
+    return handleDepositSettingsPut(supabase, body)
   }
 
   const match = url.pathname.match(/^\/api\/admin\/(products|rates|rate-rows|members|investments|transactions|cards)(?:\/([^/]+))?$/)

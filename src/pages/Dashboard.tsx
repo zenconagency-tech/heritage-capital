@@ -36,9 +36,11 @@ import {
   applyMemberCard,
   defaultCardSettings,
   defaultCryptoSettings,
+  defaultDepositSettings,
   depositMember,
   fetchCardSettings,
   fetchCryptoSettings,
+  fetchDepositSettings,
   fetchMemberCards,
   fetchMemberInvestments,
   fetchMemberStatus,
@@ -48,6 +50,7 @@ import {
   updateMemberCard,
 } from '../services/contentApi'
 import type { MemberTransaction } from '../services/contentApi'
+import type { DepositSettings } from '../services/contentApi'
 
 const makeId = () => Math.random().toString(36).slice(2, 10)
 
@@ -107,6 +110,7 @@ export function Dashboard() {
   const [holdings, setHoldings] = useState<CryptoHolding[]>([])
   const [cryptoSettings, setCryptoSettings] = useState<CryptoSettings>(defaultCryptoSettings)
   const [cardSettings, setCardSettings] = useState<CardSettings>(defaultCardSettings)
+  const [depositSettings, setDepositSettings] = useState<DepositSettings>(defaultDepositSettings)
 
   const [displayName, setDisplayName] = useState('')
   const [email, setEmail] = useState(session?.email ?? '')
@@ -146,7 +150,8 @@ export function Dashboard() {
       fetchCryptoSettings(),
       fetchMemberCards(memberEmail),
       fetchCardSettings(),
-    ]).then(([status, investments, memberTransactions, settings, memberCards, cardPolicy]) => {
+      fetchDepositSettings(),
+    ]).then(([status, investments, memberTransactions, settings, memberCards, cardPolicy, depositPolicy]) => {
       if (!active) return
 
       const memberName = status.name.trim() || displayNameFromEmail(memberEmail)
@@ -158,6 +163,7 @@ export function Dashboard() {
         })),
       )
       setCardSettings(cardPolicy)
+      setDepositSettings(depositPolicy)
       setEmail((current) => (status.email ? status.email : current))
       setAccountNumber(status.accountNumber ?? '')
       setRoutingNumber(status.routingNumber ?? '')
@@ -280,6 +286,10 @@ export function Dashboard() {
       addTransaction({ name: source, category: 'Deposit', amount, type: 'credit' })
       pushNotification('Funds added', `${money(amount)} was added from ${source}.`)
       showToast(`${money(amount)} added to your balance`)
+      return
+    }
+    if (!depositSettings.depositsEnabled) {
+      showToast('Deposits are currently paused.')
       return
     }
 

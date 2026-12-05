@@ -281,6 +281,22 @@ export async function updateAdminCardSettings(payload: CardSettingsRecord) {
   })
 }
 
+// --- Deposit settings -------------------------------------------------------
+export type DepositSettingsRecord = {
+  depositsEnabled: boolean
+}
+
+export async function fetchAdminDepositSettings() {
+  return request<{ settings: DepositSettingsRecord }>('/api/admin/deposit-settings')
+}
+
+export async function updateAdminDepositSettings(payload: DepositSettingsRecord) {
+  return request<{ settings: DepositSettingsRecord }>('/api/admin/deposit-settings', {
+    method: 'PUT',
+    body: JSON.stringify(payload),
+  })
+}
+
 export async function listCards() {
   return request<AdminCardRecord[]>('/api/admin/cards')
 }

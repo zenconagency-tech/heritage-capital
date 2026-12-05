@@ -184,6 +184,18 @@ insert into card_settings (id) values (1)
   on conflict (id) do nothing;
 
 -- -----------------------------------------------------------------------------
+-- 6e. deposit_settings — singleton control for member self-funding ("Add money")
+-- -----------------------------------------------------------------------------
+create table if not exists deposit_settings (
+  id integer primary key default 1 check (id = 1),
+  deposits_enabled boolean not null default true,
+  updated_at timestamptz not null default now()
+);
+
+insert into deposit_settings (id) values (1)
+  on conflict (id) do nothing;
+
+-- -----------------------------------------------------------------------------
 -- 7. transactions — a member's transaction history, managed by the admin
 -- -----------------------------------------------------------------------------
 create table if not exists transactions (
