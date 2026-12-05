@@ -71,8 +71,24 @@ export function AdminCards() {
   }, [])
 
   useEffect(() => {
-    void load()
-  }, [load])
+    let active = true
+    Promise.all([listCards(), listMembers(), fetchAdminCardSettings()]).then(
+      ([cardResult, memberResult, settingsResult]) => {
+        if (!active) return
+        setCards(cardResult.data ?? [])
+        setMembers(memberResult.data ?? [])
+        if (settingsResult.data?.settings) {
+          setSettings(settingsResult.data.settings)
+          setFeeInput(String(settingsResult.data.settings.issuanceFeeUsd))
+        }
+        setError(cardResult.error?.message ?? memberResult.error?.message ?? settingsResult.error?.message ?? null)
+        setLoading(false)
+      },
+    )
+    return () => {
+      active = false
+    }
+  }, [])
 
   function openEditor(card?: AdminCardRecord) {
     if (card) {
