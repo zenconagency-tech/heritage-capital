@@ -57,7 +57,8 @@ function ModalHeader({
 
 function SendCryptoScreen({ onClose }: { onClose: () => void }) {
   const { holdings, cryptoSettings, sendCrypto, money, cryptoAmount } = useDashboard()
-  const [investmentId, setInvestmentId] = useState(holdings[0]?.id ?? '')
+  const sendable = holdings.filter((holding) => holding.units > 0)
+  const [investmentId, setInvestmentId] = useState(sendable[0]?.id ?? '')
   const [address, setAddress] = useState('')
   const [amount, setAmount] = useState('')
   const [memo, setMemo] = useState('')
@@ -72,7 +73,7 @@ function SendCryptoScreen({ onClose }: { onClose: () => void }) {
     memo: string
   } | null>(null)
 
-  const selected = holdings.find((holding) => holding.id === investmentId) ?? holdings[0] ?? null
+  const selected = sendable.find((holding) => holding.id === investmentId) ?? sendable[0] ?? null
   const amountUnits = Number(amount)
   const estimatedValue =
     selected && Number.isFinite(amountUnits) && amountUnits > 0 ? selected.priceUsd * amountUnits : 0
@@ -81,7 +82,7 @@ function SendCryptoScreen({ onClose }: { onClose: () => void }) {
     event.preventDefault()
     setError('')
     if (!selected) {
-      setError('No crypto assets are available to send.')
+      setError('No funded crypto assets are available to send. Buy crypto first.')
       return
     }
     if (!address.trim()) {
@@ -195,7 +196,7 @@ function SendCryptoScreen({ onClose }: { onClose: () => void }) {
           <label className="block">
             <span className={labelClass}>Asset</span>
             <div className="mt-2 grid grid-cols-2 gap-2">
-              {holdings.map((holding) => (
+              {sendable.map((holding) => (
                 <button
                   key={holding.id}
                   type="button"
@@ -422,28 +423,43 @@ function ReceiveCryptoScreen({ onClose }: { onClose: () => void }) {
 export function CryptoActions() {
   const { holdings } = useDashboard()
   const [panel, setPanel] = useState<'send' | 'receive' | null>(null)
+  const hasSendable = holdings.some((holding) => holding.units > 0)
+  const hasReceivable = holdings.some((holding) => holding.receiveAddress)
+  const disabledNote =
+    holdings.length === 0
+      ? 'No crypto assets are assigned yet. Your advisor must add an asset before you can trade, send or receive.'
+      : !hasSendable
+        ? 'Buy crypto first to enable outgoing transfers.'
+        : !hasReceivable
+          ? 'A receive address has not been configured yet. Your advisor can add one in the admin panel.'
+          : ''
 
   return (
     <>
-      <div className="flex flex-wrap gap-2">
-        <button
-          type="button"
-          onClick={() => setPanel('send')}
-          disabled={holdings.length === 0}
-          className="inline-flex items-center gap-2 rounded-xl bg-brand-950 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-brand-800 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-white dark:text-brand-950 dark:hover:bg-brand-100"
-        >
-          <Send className="size-4" aria-hidden="true" />
-          Send crypto
-        </button>
-        <button
-          type="button"
-          onClick={() => setPanel('receive')}
-          disabled={holdings.length === 0}
-          className="inline-flex items-center gap-2 rounded-xl border border-brand-100 px-4 py-2.5 text-sm font-semibold text-brand-700 transition hover:bg-brand-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-white/10 dark:text-slate-200 dark:hover:bg-white/10"
-        >
-          <ArrowDownToLine className="size-4" aria-hidden="true" />
-          Receive crypto
-        </button>
+      <div className="flex flex-col items-end gap-1.5">
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={() => setPanel('send')}
+            disabled={!hasSendable}
+            className="inline-flex items-center gap-2 rounded-xl bg-brand-950 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-brand-800 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-white dark:text-brand-950 dark:hover:bg-brand-100"
+          >
+            <Send className="size-4" aria-hidden="true" />
+            Send crypto
+          </button>
+          <button
+            type="button"
+            onClick={() => setPanel('receive')}
+            disabled={!hasReceivable}
+            className="inline-flex items-center gap-2 rounded-xl border border-brand-100 px-4 py-2.5 text-sm font-semibold text-brand-700 transition hover:bg-brand-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-white/10 dark:text-slate-200 dark:hover:bg-white/10"
+          >
+            <ArrowDownToLine className="size-4" aria-hidden="true" />
+            Receive crypto
+          </button>
+        </div>
+        {disabledNote && (
+          <p className="max-w-sm text-right text-[11px] leading-relaxed text-brand-400">{disabledNote}</p>
+        )}
       </div>
 
       {panel === 'send' ? (

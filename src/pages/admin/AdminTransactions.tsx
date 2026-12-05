@@ -19,6 +19,8 @@ type TransactionForm = {
   status: 'successful' | 'pending' | 'failed'
   amount: string
   category: string
+  affectsBalance: boolean
+  fundingSource: string
 }
 
 function toLocalInput(iso: string): string {
@@ -37,6 +39,8 @@ const emptyForm = (memberEmail = ''): TransactionForm => ({
   status: 'successful',
   amount: '',
   category: '',
+  affectsBalance: true,
+  fundingSource: '',
 })
 
 const typeStyle = (type: TransactionRecord['type']) =>
@@ -95,6 +99,8 @@ export function AdminTransactions() {
         status: transaction.status,
         amount: String(transaction.amount),
         category: transaction.category,
+        affectsBalance: transaction.affectsBalance !== false,
+        fundingSource: transaction.fundingSource ?? '',
       })
     } else {
       setForm(emptyForm(members[0]?.email ?? ''))
@@ -116,6 +122,8 @@ export function AdminTransactions() {
       status: form.status,
       amount: Number(form.amount) || 0,
       category: form.category.trim(),
+      affectsBalance: form.affectsBalance,
+      fundingSource: form.fundingSource.trim(),
     }
     const result = form.id
       ? await updateTransaction(form.id, payload)
@@ -161,7 +169,7 @@ export function AdminTransactions() {
         {loading ? (
           <p className="px-6 py-8 text-sm font-semibold text-brand-600">Loading…</p>
         ) : (
-          <table className="w-full min-w-[820px] text-left text-sm">
+          <table className="w-full min-w-[980px] text-left text-sm">
             <thead className="bg-brand-50 text-xs font-semibold uppercase tracking-[0.14em] text-brand-600">
               <tr>
                 <Th>Member</Th>
@@ -170,6 +178,7 @@ export function AdminTransactions() {
                 <Th>Type</Th>
                 <Th>Status</Th>
                 <Th>Amount</Th>
+                <Th>Balance impact</Th>
                 <Th>Actions</Th>
               </tr>
             </thead>
@@ -196,6 +205,22 @@ export function AdminTransactions() {
                   </td>
                   <td className="px-6 py-4 font-semibold text-brand-950">
                     {formatUsd(transaction.amount)}
+                    {transaction.fundingSource ? (
+                      <span className="mt-0.5 block text-[11px] font-normal capitalize text-brand-400">
+                        {transaction.fundingSource}
+                      </span>
+                    ) : null}
+                  </td>
+                  <td className="px-6 py-4">
+                    <span
+                      className={`rounded-full px-3 py-1 text-xs font-semibold ${
+                        transaction.affectsBalance === false
+                          ? 'bg-amber-50 text-amber-700'
+                          : 'bg-brand-50 text-brand-700'
+                      }`}
+                    >
+                      {transaction.affectsBalance === false ? 'No' : 'Yes'}
+                    </span>
                   </td>
                   <td className="px-6 py-4">
                     <div className="flex gap-2">
@@ -213,7 +238,7 @@ export function AdminTransactions() {
               ))}
               {transactions.length === 0 && (
                 <tr>
-                  <td colSpan={7} className="px-6 py-8 text-center text-brand-500">
+                  <td colSpan={8} className="px-6 py-8 text-center text-brand-500">
                     No transactions yet.
                   </td>
                 </tr>
@@ -298,6 +323,30 @@ export function AdminTransactions() {
                   onChange={(e) => setForm({ ...form, amount: e.target.value })}
                 />
               </Field>
+            </div>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field label="Funding source" hint="e.g. balance, card, crypto, bank">
+                <input
+                  className="input-field"
+                  value={form.fundingSource}
+                  placeholder="balance"
+                  onChange={(e) => setForm({ ...form, fundingSource: e.target.value })}
+                />
+              </Field>
+              <label className="flex items-start gap-3 rounded-2xl border border-brand-100 p-4">
+                <input
+                  type="checkbox"
+                  checked={form.affectsBalance}
+                  onChange={(e) => setForm({ ...form, affectsBalance: e.target.checked })}
+                  className="mt-0.5 size-4 rounded border-brand-300 accent-brand-700"
+                />
+                <span>
+                  <span className="block text-sm font-semibold text-brand-950">Affects account balance</span>
+                  <span className="mt-0.5 block text-xs text-brand-500">
+                    Turn this off for card purchases and crypto sends that should not change cash.
+                  </span>
+                </span>
+              </label>
             </div>
             <AdminButton onClick={() => void save()} disabled={saving}>
               {saving ? 'Saving…' : 'Save transaction'}

@@ -19,6 +19,7 @@ type InvestmentForm = {
   name: string
   units: string
   valueUsd: string
+  priceUsd: string
   network: string
   receiveAddress: string
   receiveMemo: string
@@ -31,6 +32,7 @@ const emptyForm = (memberEmail = ''): InvestmentForm => ({
   name: '',
   units: '',
   valueUsd: '',
+  priceUsd: '',
   network: '',
   receiveAddress: '',
   receiveMemo: '',
@@ -39,12 +41,47 @@ const emptyForm = (memberEmail = ''): InvestmentForm => ({
 const emptyCryptoSettings: CryptoSettingsRecord = {
   sendEnabled: true,
   receiveEnabled: true,
+  buyEnabled: true,
+  sellEnabled: true,
+  allowBalanceFunding: true,
+  allowCardFunding: true,
   minSendUsd: 10,
+  minTradeUsd: 10,
+  maxTradeUsd: 25000,
+  cardFeePercent: 2.5,
   confirmationNote: 'Only send supported assets on the stated network. Blockchain transfers are irreversible.',
+  tradeConfirmationNote: 'Crypto prices are set by your advisor and may change before settlement.',
 }
 
 function formatUsd(value: number) {
   return `$${value.toLocaleString(undefined, { maximumFractionDigits: 2 })}`
+}
+
+function PolicyToggle({
+  checked,
+  onChange,
+  title,
+  description,
+}: {
+  checked: boolean
+  onChange: (checked: boolean) => void
+  title: string
+  description: string
+}) {
+  return (
+    <label className="flex items-start gap-3 rounded-2xl border border-brand-100 p-4">
+      <input
+        type="checkbox"
+        checked={checked}
+        onChange={(e) => onChange(e.target.checked)}
+        className="mt-0.5 size-4 rounded border-brand-300 accent-brand-700"
+      />
+      <span>
+        <span className="block text-sm font-semibold text-brand-950">{title}</span>
+        <span className="mt-0.5 block text-xs text-brand-500">{description}</span>
+      </span>
+    </label>
+  )
 }
 
 export function AdminInvestments() {
@@ -56,6 +93,9 @@ export function AdminInvestments() {
   const [saving, setSaving] = useState(false)
   const [cryptoSettings, setCryptoSettings] = useState<CryptoSettingsRecord>(emptyCryptoSettings)
   const [minSendInput, setMinSendInput] = useState(String(emptyCryptoSettings.minSendUsd))
+  const [minTradeInput, setMinTradeInput] = useState(String(emptyCryptoSettings.minTradeUsd))
+  const [maxTradeInput, setMaxTradeInput] = useState(String(emptyCryptoSettings.maxTradeUsd))
+  const [cardFeeInput, setCardFeeInput] = useState(String(emptyCryptoSettings.cardFeePercent))
   const [settingsSaving, setSettingsSaving] = useState(false)
   const [settingsNotice, setSettingsNotice] = useState<string | null>(null)
 
@@ -70,6 +110,9 @@ export function AdminInvestments() {
     if (settingsResult.data?.settings) {
       setCryptoSettings(settingsResult.data.settings)
       setMinSendInput(String(settingsResult.data.settings.minSendUsd))
+      setMinTradeInput(String(settingsResult.data.settings.minTradeUsd))
+      setMaxTradeInput(String(settingsResult.data.settings.maxTradeUsd))
+      setCardFeeInput(String(settingsResult.data.settings.cardFeePercent))
     }
     setError(invResult.error?.message ?? memResult.error?.message ?? settingsResult.error?.message ?? null)
     setLoading(false)
@@ -85,6 +128,9 @@ export function AdminInvestments() {
         if (settingsResult.data?.settings) {
           setCryptoSettings(settingsResult.data.settings)
           setMinSendInput(String(settingsResult.data.settings.minSendUsd))
+          setMinTradeInput(String(settingsResult.data.settings.minTradeUsd))
+          setMaxTradeInput(String(settingsResult.data.settings.maxTradeUsd))
+          setCardFeeInput(String(settingsResult.data.settings.cardFeePercent))
         }
         setError(invResult.error?.message ?? memResult.error?.message ?? settingsResult.error?.message ?? null)
         setLoading(false)
@@ -104,6 +150,7 @@ export function AdminInvestments() {
         name: investment.name,
         units: String(investment.units),
         valueUsd: String(investment.valueUsd),
+        priceUsd: String(investment.priceUsd ?? 0),
         network: investment.network ?? '',
         receiveAddress: investment.receiveAddress ?? '',
         receiveMemo: investment.receiveMemo ?? '',
@@ -119,6 +166,11 @@ export function AdminInvestments() {
       setError('Member email and symbol are required.')
       return
     }
+    const priceUsd = Number(form.priceUsd)
+    if (!Number.isFinite(priceUsd) || priceUsd <= 0) {
+      setError('Enter the current USD price per unit so members can trade this asset.')
+      return
+    }
     setSaving(true)
     const payload = {
       memberEmail: form.memberEmail.trim(),
@@ -126,6 +178,7 @@ export function AdminInvestments() {
       name: form.name.trim(),
       units: Number(form.units) || 0,
       valueUsd: Number(form.valueUsd) || 0,
+      priceUsd: Number(form.priceUsd) || 0,
       network: form.network.trim(),
       receiveAddress: form.receiveAddress.trim(),
       receiveMemo: form.receiveMemo.trim(),
@@ -150,13 +203,34 @@ export function AdminInvestments() {
 
   async function saveSettings() {
     const minSendUsd = Number(minSendInput)
+    const minTradeUsd = Number(minTradeInput)
+    const maxTradeUsd = Number(maxTradeInput)
+    const cardFeePercent = Number(cardFeeInput)
     if (!Number.isFinite(minSendUsd) || minSendUsd < 0) {
       setError('Minimum send amount must be zero or greater.')
       return
     }
+    if (!Number.isFinite(minTradeUsd) || minTradeUsd <= 0) {
+      setError('Minimum trade amount must be greater than zero.')
+      return
+    }
+    if (!Number.isFinite(maxTradeUsd) || maxTradeUsd < minTradeUsd) {
+      setError('Maximum trade amount must be at least the minimum.')
+      return
+    }
+    if (!Number.isFinite(cardFeePercent) || cardFeePercent < 0 || cardFeePercent > 15) {
+      setError('Card fee must be between 0% and 15%.')
+      return
+    }
     setSettingsSaving(true)
     setSettingsNotice(null)
-    const result = await updateAdminCryptoSettings({ ...cryptoSettings, minSendUsd })
+    const result = await updateAdminCryptoSettings({
+      ...cryptoSettings,
+      minSendUsd,
+      minTradeUsd,
+      maxTradeUsd,
+      cardFeePercent,
+    })
     setSettingsSaving(false)
     if (result.error) {
       setError(result.error.message)
@@ -165,9 +239,12 @@ export function AdminInvestments() {
     if (result.data?.settings) {
       setCryptoSettings(result.data.settings)
       setMinSendInput(String(result.data.settings.minSendUsd))
+      setMinTradeInput(String(result.data.settings.minTradeUsd))
+      setMaxTradeInput(String(result.data.settings.maxTradeUsd))
+      setCardFeeInput(String(result.data.settings.cardFeePercent))
     }
     setError(null)
-    setSettingsNotice('Crypto send and receive controls saved.')
+    setSettingsNotice('Crypto send, receive and conversion controls saved.')
   }
 
   return (
@@ -197,10 +274,10 @@ export function AdminInvestments() {
         <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           <div>
             <p className="eyebrow">Crypto controls</p>
-            <h2 className="mt-1 text-xl font-semibold text-brand-950">Send & receive policy</h2>
+            <h2 className="mt-1 text-xl font-semibold text-brand-950">Crypto policy</h2>
             <p className="mt-1 max-w-2xl text-sm text-brand-600">
-              These controls apply to every member wallet. Per-asset networks and receive addresses are
-              configured in the wallet list below.
+              These controls apply to every member wallet. Per-asset prices, networks and receive addresses
+              are configured in the wallet list below.
             </p>
           </div>
           <AdminButton onClick={() => void saveSettings()} disabled={settingsSaving}>
@@ -208,42 +285,65 @@ export function AdminInvestments() {
           </AdminButton>
         </div>
 
-        <div className="mt-5 grid gap-5 sm:grid-cols-2">
-          <label className="flex items-start gap-3 rounded-2xl border border-brand-100 p-4">
-            <input
-              type="checkbox"
-              checked={cryptoSettings.sendEnabled}
-              onChange={(e) => {
-                setCryptoSettings({ ...cryptoSettings, sendEnabled: e.target.checked })
-                setSettingsNotice(null)
-              }}
-              className="mt-0.5 size-4 rounded border-brand-300 accent-brand-700"
-            />
-            <span>
-              <span className="block text-sm font-semibold text-brand-950">Allow member sends</span>
-              <span className="mt-0.5 block text-xs text-brand-500">
-                Members can transfer assets to an external wallet.
-              </span>
-            </span>
-          </label>
-          <label className="flex items-start gap-3 rounded-2xl border border-brand-100 p-4">
-            <input
-              type="checkbox"
-              checked={cryptoSettings.receiveEnabled}
-              onChange={(e) => {
-                setCryptoSettings({ ...cryptoSettings, receiveEnabled: e.target.checked })
-                setSettingsNotice(null)
-              }}
-              className="mt-0.5 size-4 rounded border-brand-300 accent-brand-700"
-            />
-            <span>
-              <span className="block text-sm font-semibold text-brand-950">Show receive addresses</span>
-              <span className="mt-0.5 block text-xs text-brand-500">
-                Members can view and copy deposit addresses.
-              </span>
-            </span>
-          </label>
-          <Field label="Minimum send (USD)" hint="Sends below this estimated value are rejected.">
+        <div className="mt-5 grid gap-4 sm:grid-cols-2">
+          <PolicyToggle
+            checked={cryptoSettings.sendEnabled}
+            onChange={(checked) => {
+              setCryptoSettings({ ...cryptoSettings, sendEnabled: checked })
+              setSettingsNotice(null)
+            }}
+            title="Allow member sends"
+            description="Members can transfer funded assets to an external wallet."
+          />
+          <PolicyToggle
+            checked={cryptoSettings.receiveEnabled}
+            onChange={(checked) => {
+              setCryptoSettings({ ...cryptoSettings, receiveEnabled: checked })
+              setSettingsNotice(null)
+            }}
+            title="Show receive addresses"
+            description="Members can view and copy deposit addresses."
+          />
+          <PolicyToggle
+            checked={cryptoSettings.buyEnabled}
+            onChange={(checked) => {
+              setCryptoSettings({ ...cryptoSettings, buyEnabled: checked })
+              setSettingsNotice(null)
+            }}
+            title="Allow crypto purchases"
+            description="Members can buy supported assets from the dashboard."
+          />
+          <PolicyToggle
+            checked={cryptoSettings.sellEnabled}
+            onChange={(checked) => {
+              setCryptoSettings({ ...cryptoSettings, sellEnabled: checked })
+              setSettingsNotice(null)
+            }}
+            title="Allow crypto sales"
+            description="Members can sell holdings back to their account balance."
+          />
+          <PolicyToggle
+            checked={cryptoSettings.allowBalanceFunding}
+            onChange={(checked) => {
+              setCryptoSettings({ ...cryptoSettings, allowBalanceFunding: checked })
+              setSettingsNotice(null)
+            }}
+            title="Fund purchases with balance"
+            description="Members can pay for crypto using settled account cash."
+          />
+          <PolicyToggle
+            checked={cryptoSettings.allowCardFunding}
+            onChange={(checked) => {
+              setCryptoSettings({ ...cryptoSettings, allowCardFunding: checked })
+              setSettingsNotice(null)
+            }}
+            title="Fund purchases with cards"
+            description="Members can pay with a saved debit or credit card."
+          />
+        </div>
+
+        <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <Field label="Minimum send (USD)" hint="Sends below this value are rejected.">
             <input
               className="input-field"
               type="number"
@@ -256,7 +356,50 @@ export function AdminInvestments() {
               }}
             />
           </Field>
-          <Field label="Confirmation note" hint="Shown in the member send confirmation panel.">
+          <Field label="Minimum trade (USD)" hint="Applies to buys and sells.">
+            <input
+              className="input-field"
+              type="number"
+              min="0.01"
+              step="0.01"
+              value={minTradeInput}
+              onChange={(e) => {
+                setMinTradeInput(e.target.value)
+                setSettingsNotice(null)
+              }}
+            />
+          </Field>
+          <Field label="Maximum trade (USD)" hint="Caps a single conversion.">
+            <input
+              className="input-field"
+              type="number"
+              min="0.01"
+              step="0.01"
+              value={maxTradeInput}
+              onChange={(e) => {
+                setMaxTradeInput(e.target.value)
+                setSettingsNotice(null)
+              }}
+            />
+          </Field>
+          <Field label="Card fee (%)" hint="Added to card-funded purchases.">
+            <input
+              className="input-field"
+              type="number"
+              min="0"
+              max="15"
+              step="0.01"
+              value={cardFeeInput}
+              onChange={(e) => {
+                setCardFeeInput(e.target.value)
+                setSettingsNotice(null)
+              }}
+            />
+          </Field>
+        </div>
+
+        <div className="mt-4 grid gap-4 sm:grid-cols-2">
+          <Field label="Send confirmation note" hint="Shown in the member send panel.">
             <textarea
               className="input-field min-h-[84px]"
               maxLength={240}
@@ -267,8 +410,18 @@ export function AdminInvestments() {
               }}
             />
           </Field>
+          <Field label="Trade confirmation note" hint="Shown beneath the buy and sell form.">
+            <textarea
+              className="input-field min-h-[84px]"
+              maxLength={240}
+              value={cryptoSettings.tradeConfirmationNote}
+              onChange={(e) => {
+                setCryptoSettings({ ...cryptoSettings, tradeConfirmationNote: e.target.value })
+                setSettingsNotice(null)
+              }}
+            />
+          </Field>
         </div>
-
         {settingsNotice && (
           <div className="mt-4">
             <StatusNote tone="success">{settingsNotice}</StatusNote>
@@ -280,7 +433,7 @@ export function AdminInvestments() {
         {loading ? (
           <p className="px-6 py-8 text-sm font-semibold text-brand-600">Loading…</p>
         ) : (
-          <table className="w-full min-w-[980px] text-left text-sm">
+          <table className="w-full min-w-[1120px] text-left text-sm">
             <thead className="bg-brand-50 text-xs font-semibold uppercase tracking-[0.14em] text-brand-600">
               <tr>
                 <Th>Member</Th>
@@ -290,6 +443,7 @@ export function AdminInvestments() {
                 <Th>Receive address</Th>
                 <Th>Units</Th>
                 <Th>Value</Th>
+                <Th>Price</Th>
                 <Th>Actions</Th>
               </tr>
             </thead>
@@ -305,6 +459,13 @@ export function AdminInvestments() {
                   </td>
                   <td className="px-6 py-4 text-brand-700">{investment.units}</td>
                   <td className="px-6 py-4 text-brand-700">{formatUsd(investment.valueUsd)}</td>
+                  <td className="px-6 py-4 text-brand-700">
+                    {investment.priceUsd > 0 ? (
+                      formatUsd(investment.priceUsd)
+                    ) : (
+                      <span className="font-semibold text-amber-600">Not set</span>
+                    )}
+                  </td>
                   <td className="px-6 py-4">
                     <div className="flex gap-2">
                       <AdminButton variant="ghost" onClick={() => openEditor(investment)}>
@@ -321,7 +482,7 @@ export function AdminInvestments() {
               ))}
               {investments.length === 0 && (
                 <tr>
-                  <td colSpan={8} className="px-6 py-8 text-center text-brand-500">
+                  <td colSpan={9} className="px-6 py-8 text-center text-brand-500">
                     No crypto assets yet.
                   </td>
                 </tr>
@@ -400,7 +561,7 @@ export function AdminInvestments() {
                 onChange={(e) => setForm({ ...form, receiveAddress: e.target.value })}
               />
             </Field>
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid gap-4 sm:grid-cols-3">
               <Field label="Units">
                 <input
                   className="input-field"
@@ -419,6 +580,17 @@ export function AdminInvestments() {
                   min="0"
                   value={form.valueUsd}
                   onChange={(e) => setForm({ ...form, valueUsd: e.target.value })}
+                />
+              </Field>
+              <Field label="Price per unit (USD)" hint="Required for member conversions.">
+                <input
+                  className="input-field"
+                  type="number"
+                  step="any"
+                  min="0"
+                  value={form.priceUsd}
+                  placeholder="69000"
+                  onChange={(e) => setForm({ ...form, priceUsd: e.target.value })}
                 />
               </Field>
             </div>

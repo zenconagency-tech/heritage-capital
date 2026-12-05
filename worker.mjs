@@ -321,6 +321,7 @@ const investmentRow = (row) => ({
   name: row.name ?? '',
   units: Number(row.units ?? 0),
   valueUsd: Number(row.cost_basis_usd ?? 0),
+  priceUsd: Number(row.price_usd ?? 0),
   network: row.network ?? '',
   receiveAddress: row.receive_address ?? '',
   receiveMemo: row.receive_memo ?? '',
@@ -328,17 +329,33 @@ const investmentRow = (row) => ({
 })
 
 const cryptoSettingsRow = (row) => ({
-  sendEnabled: Boolean(row.send_enabled),
-  receiveEnabled: Boolean(row.receive_enabled),
-  minSendUsd: Number(row.min_send_usd ?? 0),
-  confirmationNote: row.confirmation_note ?? '',
+  sendEnabled: row.send_enabled !== false,
+  receiveEnabled: row.receive_enabled !== false,
+  buyEnabled: row.buy_enabled !== false,
+  sellEnabled: row.sell_enabled !== false,
+  allowBalanceFunding: row.allow_balance_funding !== false,
+  allowCardFunding: row.allow_card_funding !== false,
+  minSendUsd: Number(row.min_send_usd ?? 10),
+  minTradeUsd: Number(row.min_trade_usd ?? 10),
+  maxTradeUsd: Number(row.max_trade_usd ?? 25000),
+  cardFeePercent: Number(row.card_fee_percent ?? 2.5),
+  confirmationNote: row.confirmation_note ?? defaultCryptoSettings.confirmationNote,
+  tradeConfirmationNote: row.trade_confirmation_note ?? defaultCryptoSettings.tradeConfirmationNote,
 })
 
 const defaultCryptoSettings = {
   sendEnabled: true,
   receiveEnabled: true,
+  buyEnabled: true,
+  sellEnabled: true,
+  allowBalanceFunding: true,
+  allowCardFunding: true,
   minSendUsd: 10,
+  minTradeUsd: 10,
+  maxTradeUsd: 25000,
+  cardFeePercent: 2.5,
   confirmationNote: 'Only send supported assets on the stated network. Blockchain transfers are irreversible.',
+  tradeConfirmationNote: 'Crypto prices are set by your advisor and may change before settlement.',
 }
 
 const transactionRow = (row) => ({
@@ -350,6 +367,8 @@ const transactionRow = (row) => ({
   status: row.status,
   amount: Number(row.amount ?? 0),
   category: row.category ?? '',
+  affectsBalance: row.affects_balance !== false,
+  fundingSource: row.funding_source ?? '',
   createdAt: row.created_at,
 })
 
@@ -457,8 +476,20 @@ async function handleCryptoSettingsPut(supabase, body) {
   const notConfigured = requireBackend(supabase)
   if (notConfigured) return notConfigured
   const minSendUsd = Number(body?.minSendUsd)
+  const minTradeUsd = Number(body?.minTradeUsd)
+  const maxTradeUsd = Number(body?.maxTradeUsd)
+  const cardFeePercent = Number(body?.cardFeePercent)
   if (!Number.isFinite(minSendUsd) || minSendUsd < 0) {
     return json(400, { error: 'Minimum send amount must be zero or greater.' })
+  }
+  if (!Number.isFinite(minTradeUsd) || minTradeUsd <= 0) {
+    return json(400, { error: 'Minimum trade amount must be greater than zero.' })
+  }
+  if (!Number.isFinite(maxTradeUsd) || maxTradeUsd < minTradeUsd) {
+    return json(400, { error: 'Maximum trade amount must be at least the minimum.' })
+  }
+  if (!Number.isFinite(cardFeePercent) || cardFeePercent < 0 || cardFeePercent > 15) {
+    return json(400, { error: 'Card fee must be between 0% and 15%.' })
   }
   const { data, error } = await supabase
     .from('crypto_settings')
@@ -466,15 +497,30 @@ async function handleCryptoSettingsPut(supabase, body) {
       id: 1,
       send_enabled: body?.sendEnabled !== false,
       receive_enabled: body?.receiveEnabled !== false,
+      buy_enabled: body?.buyEnabled !== false,
+      sell_enabled: body?.sellEnabled !== false,
+      allow_balance_funding: body?.allowBalanceFunding !== false,
+      allow_card_funding: body?.allowCardFunding !== false,
       min_send_usd: Math.round(minSendUsd * 100) / 100,
+      min_trade_usd: Math.round(minTradeUsd * 100) / 100,
+      max_trade_usd: Math.round(maxTradeUsd * 100) / 100,
+      card_fee_percent: Math.round(cardFeePercent * 100) / 100,
       confirmation_note: trim(body?.confirmationNote, 240),
+      trade_confirmation_note: trim(body?.tradeConfirmationNote, 240),
       updated_at: new Date().toISOString(),
     })
     .select()
     .maybeSingle()
-  if (error) return json(400, { error: error.message })
+  if (error) {
+    return json(400, { error: isConversionSchemaError(error.message) ? conversionSchemaMessage : error.message })
+  }
   return json(200, { settings: cryptoSettingsRow(data ?? {}) })
 }
+
+const isConversionSchemaError = (message) =>
+  /price_usd|affects_balance|funding_source|buy_enabled|sell_enabled|allow_balance_funding|allow_card_funding|min_trade_usd|max_trade_usd|card_fee_percent|trade_confirmation_note|schema cache|does not exist/i.test(message ?? '')
+
+const conversionSchemaMessage = 'Crypto conversion schema is missing. Run supabase/crypto-conversion-migration.sql in the Supabase SQL editor, then retry.'
 
 const CRYPTO_ADDRESS = /^[A-Za-z0-9:_-]{12,128}$/
 const roundUnits = (value) => Math.round(value * 1e8) / 1e8
@@ -534,9 +580,40 @@ async function handleMemberCryptoSend(supabase, body) {
   if (updateError) return json(400, { error: updateError.message })
   if (!updated) return json(404, { error: 'Crypto holding not found.' })
 
+  const { data: sentTransaction, error: transactionError } = await supabase
+    .from('transactions')
+    .insert({
+      member_email: email,
+      name: `Send ${holding.symbol}`,
+      datetime: new Date().toISOString(),
+      type: 'debit',
+      status: 'successful',
+      amount: valueUsd,
+      category: 'Crypto',
+      affects_balance: false,
+      funding_source: 'crypto',
+    })
+    .select()
+    .maybeSingle()
+  if (transactionError) {
+    const missingColumns = /affects_balance|funding_source|schema cache|does not exist/i.test(transactionError.message ?? '')
+    if (!missingColumns) {
+      await supabase
+        .from('investments')
+        .update({
+          units: holding.units,
+          cost_basis_usd: holding.cost_basis_usd,
+          updated_at: holding.updated_at ?? new Date().toISOString(),
+        })
+        .eq('id', holding.id)
+      return json(400, { error: transactionError.message })
+    }
+  }
+
   return json(200, {
     ok: true,
     investment: investmentRow(updated),
+    transaction: sentTransaction ? transactionRow(sentTransaction) : null,
     transfer: {
       symbol: holding.symbol,
       name: holding.name ?? '',
@@ -549,18 +626,181 @@ async function handleMemberCryptoSend(supabase, body) {
   })
 }
 
+const holdingPrice = (holding) => {
+  const explicit = Number(holding.price_usd ?? 0)
+  if (explicit > 0) return explicit
+  const units = Number(holding.units ?? 0)
+  return units > 0 ? Number(holding.cost_basis_usd ?? 0) / units : 0
+}
+
+async function handleMemberCryptoTrade(supabase, body) {
+  const notConfigured = requireBackend(supabase)
+  if (notConfigured) return notConfigured
+
+  const email = String(body?.email ?? '').trim().toLowerCase()
+  const investmentId = String(body?.investmentId ?? '').trim()
+  const side = body?.side === 'sell' ? 'sell' : body?.side === 'buy' ? 'buy' : ''
+  const fundingSource = body?.fundingSource === 'card' ? 'card' : 'balance'
+  const amountUsd = Number(body?.amountUsd)
+  const cardLast4 = String(body?.cardLast4 ?? '').trim()
+  const cardBrand = String(body?.cardBrand ?? '').trim().slice(0, 24)
+
+  if (!isEmail(email)) return json(400, { error: 'A valid member email is required.' })
+  if (!investmentId) return json(400, { error: 'Select a crypto asset.' })
+  if (!side) return json(400, { error: 'Select buy or sell.' })
+  if (!Number.isFinite(amountUsd) || amountUsd <= 0) {
+    return json(400, { error: 'Enter an amount greater than zero.' })
+  }
+  if (side === 'buy' && fundingSource === 'card' && !/^\d{4}$/.test(cardLast4)) {
+    return json(400, { error: 'Select a valid card ending in four digits.' })
+  }
+
+  const settingsResult = await loadCryptoSettings(supabase)
+  if (settingsResult.error) return json(500, { error: settingsResult.error.message })
+  const settings = settingsResult.settings
+
+  if (side === 'buy' && !settings.buyEnabled) return json(403, { error: 'Crypto purchases are currently paused.' })
+  if (side === 'sell' && !settings.sellEnabled) return json(403, { error: 'Crypto sales are currently paused.' })
+  if (side === 'buy' && fundingSource === 'balance' && !settings.allowBalanceFunding) {
+    return json(403, { error: 'Account balance funding is currently unavailable.' })
+  }
+  if (side === 'buy' && fundingSource === 'card' && !settings.allowCardFunding) {
+    return json(403, { error: 'Card funding is currently unavailable.' })
+  }
+  if (amountUsd < settings.minTradeUsd) {
+    return json(400, { error: `The minimum crypto trade is $${settings.minTradeUsd.toFixed(2)}.` })
+  }
+  if (settings.maxTradeUsd > 0 && amountUsd > settings.maxTradeUsd) {
+    return json(400, { error: `The maximum crypto trade is $${settings.maxTradeUsd.toFixed(2)}.` })
+  }
+
+  const { data: holding, error: holdingError } = await supabase
+    .from('investments')
+    .select('*')
+    .eq('id', investmentId)
+    .eq('member_email', email)
+    .maybeSingle()
+  if (holdingError) return json(500, { error: holdingError.message })
+  if (!holding) return json(404, { error: 'Crypto holding not found.' })
+
+  const units = Number(holding.units ?? 0)
+  const currentValue = Number(holding.cost_basis_usd ?? 0)
+  const price = holdingPrice(holding)
+  if (!Number.isFinite(price) || price <= 0) {
+    return json(400, { error: 'A current price is not configured for this asset.' })
+  }
+
+  const cardFee = side === 'buy' && fundingSource === 'card' ? roundUsd((amountUsd * settings.cardFeePercent) / 100) : 0
+  const total = roundUsd(amountUsd + cardFee)
+  let nextUnits = units
+  let nextValue = currentValue
+  let transactionAmount = amountUsd
+  let transactionType = 'debit'
+  let name = ''
+  let affectsBalance = true
+
+  if (side === 'buy') {
+    if (fundingSource === 'balance') {
+      const balance = await handleMemberBalance(supabase, email)
+      if (balance === null) return json(500, { error: 'Could not load your account balance.' })
+      if (total > balance) return json(400, { error: 'Insufficient account balance for this purchase.' })
+      affectsBalance = true
+      transactionAmount = amountUsd
+      name = `Buy ${holding.symbol}`
+    } else {
+      affectsBalance = false
+      transactionAmount = total
+      name = `Buy ${holding.symbol} (card •••• ${cardLast4})`
+    }
+    nextUnits = roundUnits(units + amountUsd / price)
+    nextValue = roundUsd(currentValue + amountUsd)
+  } else {
+    if (amountUsd > currentValue + 0.005) {
+      return json(400, { error: 'Amount exceeds the value of this holding.' })
+    }
+    const unitsToSell = units > 0 && currentValue > 0 ? (amountUsd / currentValue) * units : 0
+    nextUnits = roundUnits(Math.max(0, units - unitsToSell))
+    nextValue = nextUnits === 0 ? 0 : roundUsd(Math.max(0, currentValue - amountUsd))
+    transactionAmount = amountUsd
+    transactionType = 'credit'
+    affectsBalance = true
+    name = `Sell ${holding.symbol}`
+  }
+
+  const { data: updated, error: updateError } = await supabase
+    .from('investments')
+    .update({
+      units: nextUnits,
+      cost_basis_usd: nextValue,
+      updated_at: new Date().toISOString(),
+    })
+    .eq('id', holding.id)
+    .select()
+    .maybeSingle()
+  if (updateError) return json(400, { error: updateError.message })
+  if (!updated) return json(404, { error: 'Crypto holding not found.' })
+
+  const { data: transaction, error: transactionError } = await supabase
+    .from('transactions')
+    .insert({
+      member_email: email,
+      name,
+      datetime: new Date().toISOString(),
+      type: transactionType,
+      status: 'successful',
+      amount: transactionAmount,
+      category: 'Crypto',
+      affects_balance: affectsBalance,
+      funding_source: side === 'sell' ? 'balance' : fundingSource,
+    })
+    .select()
+    .maybeSingle()
+  if (transactionError) {
+    await supabase
+      .from('investments')
+      .update({
+        units: holding.units,
+        cost_basis_usd: holding.cost_basis_usd,
+        updated_at: holding.updated_at ?? new Date().toISOString(),
+      })
+      .eq('id', holding.id)
+    return json(400, {
+      error: isConversionSchemaError(transactionError.message) ? conversionSchemaMessage : transactionError.message,
+    })
+  }
+
+  return json(200, {
+    ok: true,
+    side,
+    fundingSource: side === 'sell' ? 'balance' : fundingSource,
+    fee: cardFee,
+    total,
+    investment: investmentRow(updated),
+    transaction: transaction ? transactionRow(transaction) : null,
+    card: fundingSource === 'card' && side === 'buy' ? { brand: cardBrand, last4: cardLast4 } : null,
+  })
+}
+
 // --- Member status (public read for the dashboard) ---------------------------
 // Balance is derived from the member's successful transaction records written
 // by the admin. There is no separately stored balance, so each admin credit or
 // debit is a single atomic insert and the total can never drift out of sync.
 async function handleMemberBalance(supabase, email) {
-  const { data, error } = await supabase
+  let { data, error } = await supabase
     .from('transactions')
-    .select('amount, type, status')
+    .select('amount, type, status, affects_balance')
     .eq('member_email', email)
+  if (error) {
+    const fallback = await supabase
+      .from('transactions')
+      .select('amount, type, status')
+      .eq('member_email', email)
+    data = fallback.data
+    error = fallback.error
+  }
   if (error) return null
   return (data ?? []).reduce((sum, tx) => {
-    if (tx.status !== 'successful') return sum
+    if (tx.status !== 'successful' || tx.affects_balance === false) return sum
     const amount = Math.abs(Number(tx.amount ?? 0))
     return sum + (tx.type === 'credit' ? amount : -amount)
   }, 0)
@@ -805,6 +1045,7 @@ const investmentPayload = (body) => ({
   name: String(body?.name ?? '').trim(),
   units: Number.isFinite(Number(body?.units)) ? Number(body.units) : 0,
   cost_basis_usd: Number.isFinite(Number(body?.valueUsd)) ? Number(body.valueUsd) : 0,
+  price_usd: Number.isFinite(Number(body?.priceUsd)) ? Number(body.priceUsd) : 0,
   network: String(body?.network ?? '').trim(),
   receive_address: String(body?.receiveAddress ?? '').trim(),
   receive_memo: String(body?.receiveMemo ?? '').trim(),
@@ -819,6 +1060,8 @@ const transactionPayload = (body) => ({
   status: ['successful', 'pending', 'failed'].includes(body?.status) ? body.status : 'successful',
   amount: Number.isFinite(Number(body?.amount)) ? Number(body.amount) : 0,
   category: String(body?.category ?? '').trim() || 'General',
+  affects_balance: body?.affectsBalance !== false,
+  funding_source: String(body?.fundingSource ?? '').trim(),
 })
 
 // --- API router -------------------------------------------------------------
@@ -842,6 +1085,9 @@ async function handleApi(request, env, url) {
   }
   if (url.pathname === '/api/members/crypto/send' && method === 'POST') {
     return handleMemberCryptoSend(supabase, body)
+  }
+  if (url.pathname === '/api/members/crypto/trade' && method === 'POST') {
+    return handleMemberCryptoTrade(supabase, body)
   }
   if (url.pathname === '/api/members/status' && method === 'GET') {
     const email = String(url.searchParams.get('email') ?? '').trim().toLowerCase()

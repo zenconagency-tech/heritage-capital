@@ -69,6 +69,7 @@ export type MemberInvestment = {
   name: string
   units: number
   valueUsd: number
+  priceUsd: number
   network: string
   receiveAddress: string
   receiveMemo: string
@@ -81,6 +82,7 @@ const devSampleHoldings: MemberInvestment[] = [
     name: 'Bitcoin',
     units: 0.25,
     valueUsd: 17250,
+    priceUsd: 69000,
     network: 'Bitcoin',
     receiveAddress: 'bc1qheritagecapitaldemo0wallet0address0x9',
     receiveMemo: '',
@@ -91,6 +93,7 @@ const devSampleHoldings: MemberInvestment[] = [
     name: 'Ethereum',
     units: 2.4,
     valueUsd: 8640,
+    priceUsd: 3600,
     network: 'Ethereum (ERC-20)',
     receiveAddress: '0x8f3Cf7ad23Cd3CaDbD9735AFf958023239c6A063',
     receiveMemo: '',
@@ -101,6 +104,7 @@ const devSampleHoldings: MemberInvestment[] = [
     name: 'USD Coin',
     units: 1500,
     valueUsd: 1500,
+    priceUsd: 1,
     network: 'Ethereum (ERC-20)',
     receiveAddress: '0x4B20993Bc481177ec7E8f571ceCaE8A9e22C02db',
     receiveMemo: 'Heritage Capital',
@@ -130,15 +134,31 @@ export async function fetchMemberInvestments(email: string): Promise<MemberInves
 export type CryptoSettings = {
   sendEnabled: boolean
   receiveEnabled: boolean
+  buyEnabled: boolean
+  sellEnabled: boolean
+  allowBalanceFunding: boolean
+  allowCardFunding: boolean
   minSendUsd: number
+  minTradeUsd: number
+  maxTradeUsd: number
+  cardFeePercent: number
   confirmationNote: string
+  tradeConfirmationNote: string
 }
 
 export const defaultCryptoSettings: CryptoSettings = {
   sendEnabled: true,
   receiveEnabled: true,
+  buyEnabled: true,
+  sellEnabled: true,
+  allowBalanceFunding: true,
+  allowCardFunding: true,
   minSendUsd: 10,
+  minTradeUsd: 10,
+  maxTradeUsd: 25000,
+  cardFeePercent: 2.5,
   confirmationNote: 'Only send supported assets on the stated network. Blockchain transfers are irreversible.',
+  tradeConfirmationNote: 'Crypto prices are set by your advisor and may change before settlement.',
 }
 
 export async function fetchCryptoSettings(): Promise<CryptoSettings> {
@@ -153,10 +173,24 @@ export async function fetchCryptoSettings(): Promise<CryptoSettings> {
     return {
       sendEnabled: settings.sendEnabled !== false,
       receiveEnabled: settings.receiveEnabled !== false,
+      buyEnabled: settings.buyEnabled !== false,
+      sellEnabled: settings.sellEnabled !== false,
+      allowBalanceFunding: settings.allowBalanceFunding !== false,
+      allowCardFunding: settings.allowCardFunding !== false,
       minSendUsd: Number.isFinite(Number(settings.minSendUsd))
         ? Number(settings.minSendUsd)
         : defaultCryptoSettings.minSendUsd,
+      minTradeUsd: Number.isFinite(Number(settings.minTradeUsd))
+        ? Number(settings.minTradeUsd)
+        : defaultCryptoSettings.minTradeUsd,
+      maxTradeUsd: Number.isFinite(Number(settings.maxTradeUsd))
+        ? Number(settings.maxTradeUsd)
+        : defaultCryptoSettings.maxTradeUsd,
+      cardFeePercent: Number.isFinite(Number(settings.cardFeePercent))
+        ? Number(settings.cardFeePercent)
+        : defaultCryptoSettings.cardFeePercent,
       confirmationNote: settings.confirmationNote || defaultCryptoSettings.confirmationNote,
+      tradeConfirmationNote: settings.tradeConfirmationNote || defaultCryptoSettings.tradeConfirmationNote,
     }
   } catch {
     return defaultCryptoSettings
@@ -210,6 +244,69 @@ export async function sendMemberCrypto({
       return { data: null, error: { status: 0, message: 'Backend unavailable.' } }
     }
     return { data: data as CryptoSendReceipt, error: null }
+  } catch {
+    return { data: null, error: { status: 0, message: 'Network error.' } }
+  }
+}
+
+export type CryptoTradeInput = {
+  email: string
+  investmentId: string
+  side: 'buy' | 'sell'
+  amountUsd: number
+  fundingSource: 'balance' | 'card'
+  cardLast4?: string
+  cardBrand?: string
+}
+
+export type CryptoTradeReceipt = {
+  ok: boolean
+  side: 'buy' | 'sell'
+  fundingSource: 'balance' | 'card'
+  fee: number
+  total: number
+  investment: MemberInvestment
+  transaction: {
+    id: string
+    name: string
+    type: 'credit' | 'debit'
+    amount: number
+    dateTime: string
+    category: string
+    affectsBalance?: boolean
+    fundingSource?: string
+  } | null
+  card: { brand: string; last4: string } | null
+}
+
+export async function tradeMemberCrypto({
+  email,
+  investmentId,
+  side,
+  amountUsd,
+  fundingSource,
+  cardLast4 = '',
+  cardBrand = '',
+}: CryptoTradeInput): Promise<{ data: CryptoTradeReceipt | null; error: { status: number; message: string } | null }> {
+  try {
+    const response = await fetch('/api/members/crypto/trade', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify({ email, investmentId, side, amountUsd, fundingSource, cardLast4, cardBrand }),
+    })
+    const contentType = response.headers.get('content-type') ?? ''
+    const data = contentType.includes('application/json') ? await response.json().catch(() => null) : null
+    if (!response.ok) {
+      const message =
+        data && typeof data === 'object' && 'error' in data
+          ? String((data as { error: unknown }).error)
+          : `Crypto trade failed (${response.status})`
+      return { data: null, error: { status: response.status, message } }
+    }
+    if (!data || typeof data !== 'object') {
+      return { data: null, error: { status: 0, message: 'Backend unavailable.' } }
+    }
+    return { data: data as CryptoTradeReceipt, error: null }
   } catch {
     return { data: null, error: { status: 0, message: 'Network error.' } }
   }

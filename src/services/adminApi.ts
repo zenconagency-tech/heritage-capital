@@ -29,6 +29,7 @@ export type InvestmentRecord = {
   name: string
   units: number
   valueUsd: number
+  priceUsd: number
   network: string
   receiveAddress: string
   receiveMemo: string
@@ -38,8 +39,16 @@ export type InvestmentRecord = {
 export type CryptoSettingsRecord = {
   sendEnabled: boolean
   receiveEnabled: boolean
+  buyEnabled: boolean
+  sellEnabled: boolean
+  allowBalanceFunding: boolean
+  allowCardFunding: boolean
   minSendUsd: number
+  minTradeUsd: number
+  maxTradeUsd: number
+  cardFeePercent: number
   confirmationNote: string
+  tradeConfirmationNote: string
 }
 
 export type TransactionRecord = {
@@ -51,6 +60,8 @@ export type TransactionRecord = {
   status: 'successful' | 'pending' | 'failed'
   amount: number
   category: string
+  affectsBalance: boolean
+  fundingSource: string
   createdAt: string
 }
 

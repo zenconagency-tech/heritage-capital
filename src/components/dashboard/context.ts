@@ -79,8 +79,16 @@ export type CryptoHolding = {
 export type CryptoSettings = {
   sendEnabled: boolean
   receiveEnabled: boolean
+  buyEnabled: boolean
+  sellEnabled: boolean
+  allowBalanceFunding: boolean
+  allowCardFunding: boolean
   minSendUsd: number
+  minTradeUsd: number
+  maxTradeUsd: number
+  cardFeePercent: number
   confirmationNote: string
+  tradeConfirmationNote: string
 }
 
 export type CryptoSendInput = {
@@ -131,7 +139,23 @@ export type ZelleInput = { recipient: string; amount: number; memo: string }
 export type TransferInput = { to: string; amount: number; memo: string; method: string }
 export type PayBillInput = { payee: string; amount: number; category: string; memo: string }
 export type RequestInput = { from: string; amount: number; note: string }
-export type TradeInput = { symbol: string; side: 'buy' | 'sell'; amount: number }
+export type TradeInput = {
+  investmentId: string
+  symbol: string
+  side: 'buy' | 'sell'
+  amount: number
+  fundingSource: 'balance' | 'card'
+  cardLast4?: string
+  cardBrand?: string
+}
+
+export type CryptoTradeResult = {
+  ok: boolean
+  error?: string
+  fee?: number
+  total?: number
+  investment?: CryptoHolding
+}
 export type LoanInput = { amount: number; purpose: string; term: string }
 export type ProfileInput = { name: string; email: string }
 
@@ -184,7 +208,7 @@ export type DashboardContextValue = {
   toggleFreeze: (id: string) => void
   addCard: () => void
 
-  tradeCrypto: (input: TradeInput) => { ok: boolean; error?: string }
+  tradeCrypto: (input: TradeInput) => Promise<CryptoTradeResult>
   sendCrypto: (input: CryptoSendInput) => Promise<CryptoSendResult>
   applyLoan: (input: LoanInput) => void
   saveProfile: (input: ProfileInput) => void

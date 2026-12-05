@@ -10,6 +10,7 @@ import type {
   CryptoSendInput,
   CryptoSendResult,
   CryptoSettings,
+  CryptoTradeResult,
   LoanApplication,
   LoanInput,
   ModalKind,
@@ -35,6 +36,7 @@ import {
   fetchMemberStatus,
   fetchMemberTransactions,
   sendMemberCrypto,
+  tradeMemberCrypto,
 } from '../services/contentApi'
 import type { MemberTransaction } from '../services/contentApi'
 
@@ -178,7 +180,12 @@ export function Dashboard() {
             name: investment.name?.trim() || symbol,
             units,
             valueUsd,
-            priceUsd: units > 0 ? valueUsd / units : 0,
+            priceUsd:
+              Number(investment.priceUsd) > 0
+                ? Number(investment.priceUsd)
+                : units > 0
+                  ? valueUsd / units
+                  : 0,
             network: investment.network?.trim() ?? '',
             receiveAddress: investment.receiveAddress?.trim() ?? '',
             receiveMemo: investment.receiveMemo?.trim() ?? '',
@@ -332,50 +339,138 @@ export function Dashboard() {
     showToast(`${card.label} created`)
   }
 
-  const tradeCrypto = ({ symbol, side, amount }: TradeInput) => {
-    const holding = holdings.find((item) => item.symbol === symbol)
+  const tradeCrypto = async ({
+    investmentId,
+    side,
+    amount,
+    fundingSource,
+    cardLast4,
+    cardBrand,
+  }: TradeInput): Promise<CryptoTradeResult> => {
+    const holding = holdings.find((item) => item.id === investmentId)
     if (!holding) return { ok: false, error: 'That asset is not in your wallet yet.' }
     if (!Number.isFinite(holding.priceUsd) || holding.priceUsd <= 0) {
       return { ok: false, error: 'A current price for this asset is not available.' }
     }
+    if (!Number.isFinite(amount) || amount <= 0) return { ok: false, error: 'Enter an amount greater than zero.' }
+    if (side === 'buy' && !cryptoSettings.buyEnabled) {
+      return { ok: false, error: 'Crypto purchases are currently paused.' }
+    }
+    if (side === 'sell' && !cryptoSettings.sellEnabled) {
+      return { ok: false, error: 'Crypto sales are currently paused.' }
+    }
+    if (amount < cryptoSettings.minTradeUsd) {
+      return { ok: false, error: `The minimum crypto trade is ${money(cryptoSettings.minTradeUsd)}.` }
+    }
+    if (cryptoSettings.maxTradeUsd > 0 && amount > cryptoSettings.maxTradeUsd) {
+      return { ok: false, error: `The maximum crypto trade is ${money(cryptoSettings.maxTradeUsd)}.` }
+    }
+    if (side === 'buy' && fundingSource === 'balance' && !cryptoSettings.allowBalanceFunding) {
+      return { ok: false, error: 'Account balance funding is currently unavailable.' }
+    }
+    if (side === 'buy' && fundingSource === 'card' && !cryptoSettings.allowCardFunding) {
+      return { ok: false, error: 'Card funding is currently unavailable.' }
+    }
+    if (side === 'buy' && fundingSource === 'card' && !/^\d{4}$/.test(cardLast4 ?? '')) {
+      return { ok: false, error: 'Select a card to fund this purchase.' }
+    }
+    if (side === 'sell' && amount > holding.valueUsd + 0.005) {
+      return { ok: false, error: `You only hold ${money(holding.valueUsd)} in ${holding.symbol}.` }
+    }
 
-    if (side === 'buy') {
-      if (amount > fiat) return { ok: false, error: 'Insufficient cash balance' }
-      const units = amount / holding.priceUsd
+    const cardFee =
+      side === 'buy' && fundingSource === 'card'
+        ? Math.round(((amount * cryptoSettings.cardFeePercent) / 100) * 100) / 100
+        : 0
+    const total = Math.round((amount + cardFee) * 100) / 100
+    if (side === 'buy' && fundingSource === 'balance' && total > fiat + 0.005) {
+      return { ok: false, error: 'Insufficient cash balance.' }
+    }
+
+    const result = await tradeMemberCrypto({
+      email: (session?.email ?? email).trim().toLowerCase(),
+      investmentId,
+      side,
+      amountUsd: amount,
+      fundingSource,
+      cardLast4,
+      cardBrand,
+    })
+
+    if (result.error && result.error.status !== 0) {
+      return { ok: false, error: result.error.message }
+    }
+
+    const serverHolding = result.data?.investment
+    const nextHolding: CryptoHolding = serverHolding
+      ? {
+          ...holding,
+          units: Number(serverHolding.units) || 0,
+          valueUsd: Number(serverHolding.valueUsd) || 0,
+          priceUsd:
+            Number(serverHolding.priceUsd) > 0
+              ? Number(serverHolding.priceUsd)
+              : Number(serverHolding.units) > 0
+                ? Number(serverHolding.valueUsd) / Number(serverHolding.units)
+                : holding.priceUsd,
+          network: serverHolding.network ?? holding.network,
+          receiveAddress: serverHolding.receiveAddress ?? holding.receiveAddress,
+          receiveMemo: serverHolding.receiveMemo ?? holding.receiveMemo,
+        }
+      : side === 'buy'
+        ? {
+            ...holding,
+            units: Math.round((holding.units + amount / holding.priceUsd) * 1e8) / 1e8,
+            valueUsd: Math.round((holding.valueUsd + amount) * 100) / 100,
+          }
+        : {
+            ...holding,
+            units: Math.max(
+              0,
+              Math.round((holding.units - (amount / holding.valueUsd) * holding.units) * 1e8) / 1e8,
+            ),
+            valueUsd: Math.max(0, Math.round((holding.valueUsd - amount) * 100) / 100),
+          }
+
+    setHoldings((current) => current.map((item) => (item.id === holding.id ? nextHolding : item)))
+    if (side === 'sell') {
+      setFiat((current) => current + amount)
+    } else if (fundingSource === 'balance') {
       setFiat((current) => current - amount)
-      setHoldings((current) =>
-        current.map((item) =>
-          item.id === holding.id
-            ? { ...item, units: item.units + units, valueUsd: item.valueUsd + amount }
-            : item,
-        ),
-      )
-      addTransaction({ name: `Buy ${symbol}`, category: 'Crypto', amount, type: 'debit' })
-      pushNotification('Crypto purchase', `You bought ${symbol} for ${money(amount)}.`)
-      showToast(`Bought ${symbol} for ${money(amount)}`)
-      return { ok: true }
     }
 
-    if (amount > holding.valueUsd) {
-      return { ok: false, error: `You only hold ${money(holding.valueUsd)} in ${symbol}` }
-    }
-    const units = amount / holding.priceUsd
-    setFiat((current) => current + amount)
-    setHoldings((current) =>
-      current.map((item) =>
-        item.id === holding.id
-          ? {
-              ...item,
-              units: Math.max(0, item.units - units),
-              valueUsd: Math.max(0, item.valueUsd - amount),
-            }
-          : item,
-      ),
+    const serverTransaction = result.data?.transaction
+    addTransaction(
+      serverTransaction
+        ? {
+            name: serverTransaction.name,
+            category: serverTransaction.category || 'Crypto',
+            amount: Number(serverTransaction.amount) || 0,
+            type: serverTransaction.type,
+          }
+        : {
+            name:
+              side === 'buy' && fundingSource === 'card'
+                ? `Buy ${holding.symbol} (card •••• ${cardLast4})`
+                : `${side === 'buy' ? 'Buy' : 'Sell'} ${holding.symbol}`,
+            category: 'Crypto',
+            amount: side === 'buy' && fundingSource === 'card' ? total : amount,
+            type: side === 'buy' ? 'debit' : 'credit',
+          },
     )
-    addTransaction({ name: `Sell ${symbol}`, category: 'Crypto', amount, type: 'credit' })
-    pushNotification('Crypto sale', `You sold ${symbol} for ${money(amount)}.`)
-    showToast(`Sold ${symbol} for ${money(amount)}`)
-    return { ok: true }
+
+    pushNotification(
+      side === 'buy' ? 'Crypto purchase' : 'Crypto sale',
+      side === 'buy'
+        ? `You bought ${money(amount)} of ${holding.symbol}${fundingSource === 'card' ? ` with a card ending ${cardLast4}` : ''}.`
+        : `You sold ${money(amount)} of ${holding.symbol} to your account balance.`,
+    )
+    showToast(
+      side === 'buy'
+        ? `Bought ${holding.symbol} for ${money(amount)}`
+        : `Sold ${holding.symbol} for ${money(amount)}`,
+    )
+    return { ok: true, fee: cardFee, total, investment: nextHolding }
   }
 
   const sendCrypto = async ({
@@ -430,7 +525,12 @@ export function Dashboard() {
                 ...item,
                 units: nextUnits,
                 valueUsd: nextValue,
-                priceUsd: nextUnits > 0 ? nextValue / nextUnits : item.priceUsd,
+                priceUsd:
+                  Number(updated.priceUsd) > 0
+                    ? Number(updated.priceUsd)
+                    : nextUnits > 0
+                      ? nextValue / nextUnits
+                      : item.priceUsd,
               }
             : item,
         ),
@@ -458,6 +558,7 @@ export function Dashboard() {
       network: holding.network,
       memo: memo.trim(),
     }
+    addTransaction({ name: `Send ${symbol}`, category: 'Crypto', amount: valueUsd, type: 'debit' })
     pushNotification(
       'Crypto sent',
       `${cryptoAmount(amountUnits, symbol)} (${money(valueUsd)}) was sent to ${address.trim()}.`,

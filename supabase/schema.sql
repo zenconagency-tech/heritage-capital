@@ -103,6 +103,7 @@ create table if not exists investments (
   name text not null default '',
   units numeric not null default 0,
   cost_basis_usd numeric not null default 0,
+  price_usd numeric not null default 0,
   network text not null default '',
   receive_address text not null default '',
   receive_memo text not null default '',
@@ -110,6 +111,7 @@ create table if not exists investments (
   updated_at timestamptz not null default now()
 );
 
+alter table investments add column if not exists price_usd numeric not null default 0;
 alter table investments add column if not exists network text not null default '';
 alter table investments add column if not exists receive_address text not null default '';
 alter table investments add column if not exists receive_memo text not null default '';
@@ -123,10 +125,27 @@ create table if not exists crypto_settings (
   id integer primary key default 1 check (id = 1),
   send_enabled boolean not null default true,
   receive_enabled boolean not null default true,
+  buy_enabled boolean not null default true,
+  sell_enabled boolean not null default true,
+  allow_balance_funding boolean not null default true,
+  allow_card_funding boolean not null default true,
   min_send_usd numeric(18, 2) not null default 10,
+  min_trade_usd numeric(18, 2) not null default 10,
+  max_trade_usd numeric(18, 2) not null default 25000,
+  card_fee_percent numeric(5, 2) not null default 2.5,
   confirmation_note text not null default 'Only send supported assets on the stated network. Blockchain transfers are irreversible.',
+  trade_confirmation_note text not null default 'Crypto prices are set by your advisor and may change before settlement.',
   updated_at timestamptz not null default now()
 );
+
+alter table crypto_settings add column if not exists buy_enabled boolean not null default true;
+alter table crypto_settings add column if not exists sell_enabled boolean not null default true;
+alter table crypto_settings add column if not exists allow_balance_funding boolean not null default true;
+alter table crypto_settings add column if not exists allow_card_funding boolean not null default true;
+alter table crypto_settings add column if not exists min_trade_usd numeric(18, 2) not null default 10;
+alter table crypto_settings add column if not exists max_trade_usd numeric(18, 2) not null default 25000;
+alter table crypto_settings add column if not exists card_fee_percent numeric(5, 2) not null default 2.5;
+alter table crypto_settings add column if not exists trade_confirmation_note text not null default 'Crypto prices are set by your advisor and may change before settlement.';
 
 insert into crypto_settings (id) values (1)
   on conflict (id) do nothing;
@@ -143,8 +162,13 @@ create table if not exists transactions (
   status text not null default 'successful',
   amount numeric not null default 0,
   category text not null default 'General',
+  affects_balance boolean not null default true,
+  funding_source text not null default '',
   created_at timestamptz not null default now()
 );
+
+alter table transactions add column if not exists affects_balance boolean not null default true;
+alter table transactions add column if not exists funding_source text not null default '';
 
 create index if not exists idx_transactions_member_email on transactions (member_email);
 

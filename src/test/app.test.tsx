@@ -259,6 +259,90 @@ describe('Heritage Capital interactions', () => {
     expect(screen.getByText(/Only send BTC on Bitcoin/)).toBeTruthy()
   })
 
+  it('buys crypto with a saved card from the dashboard wallet', async () => {
+    const user = userEvent.setup()
+    window.history.pushState({}, '', '/dashboard')
+    localStorage.setItem(
+      'heritage-session',
+      JSON.stringify({ email: 'holder@example.com', signedInAt: Date.now() }),
+    )
+    const fetchMock = vi.fn().mockImplementation((input: string | URL | Request) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url
+      if (url.includes('/api/members/status')) {
+        return Promise.resolve({
+          ok: true,
+          headers: { get: () => 'application/json' },
+          json: async () => ({ balance: 5000, name: 'Ada Holder', email: 'holder@example.com' }),
+        })
+      }
+      if (url.includes('/api/members/investments')) {
+        return Promise.resolve({
+          ok: true,
+          headers: { get: () => 'application/json' },
+          json: async () => ({
+            investments: [
+              {
+                id: 'i1',
+                symbol: 'BTC',
+                name: 'Bitcoin',
+                units: 0.5,
+                valueUsd: 30000,
+                priceUsd: 60000,
+                network: 'Bitcoin',
+                receiveAddress: 'bc1qexampleaddress1234567890',
+                receiveMemo: '',
+              },
+            ],
+          }),
+        })
+      }
+      if (url.includes('/api/members/transactions')) {
+        return Promise.resolve({
+          ok: true,
+          headers: { get: () => 'application/json' },
+          json: async () => ({ transactions: [] }),
+        })
+      }
+      if (url.includes('/api/crypto/settings')) {
+        return Promise.resolve({
+          ok: true,
+          headers: { get: () => 'application/json' },
+          json: async () => ({
+            settings: {
+              sendEnabled: true,
+              receiveEnabled: true,
+              buyEnabled: true,
+              sellEnabled: true,
+              allowBalanceFunding: true,
+              allowCardFunding: true,
+              minSendUsd: 10,
+              minTradeUsd: 10,
+              maxTradeUsd: 25000,
+              cardFeePercent: 2.5,
+              confirmationNote: 'Only send supported assets on the stated network.',
+              tradeConfirmationNote: 'Prices may change before settlement.',
+            },
+          }),
+        })
+      }
+      return Promise.resolve({
+        ok: true,
+        headers: { get: () => 'application/json' },
+        json: async () => ({}),
+      })
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    render(<App />)
+
+    await user.click(await screen.findByRole('button', { name: 'Crypto wallet' }))
+    await user.click(await screen.findByRole('button', { name: 'Debit / credit card' }))
+    await user.type(screen.getByLabelText('Amount (USD)'), '100')
+    await user.click(screen.getByRole('button', { name: 'Buy BTC with card' }))
+
+    expect(await screen.findByText('Bought BTC for $100.00')).toBeTruthy()
+    expect(screen.getByText(/Card fee \(2.5%\)/)).toBeTruthy()
+  })
+
   it('signs in and lands on the dashboard', async () => {
     const user = userEvent.setup()
     const fetchMock = vi.fn().mockResolvedValue({

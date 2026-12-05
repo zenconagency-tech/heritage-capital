@@ -460,11 +460,15 @@ function tintFor(symbol: string) {
 }
 
 export function CryptoView() {
-  const { holdings, cryptoTotal, cryptoAmount, money, tradeCrypto, fiat } = useDashboard()
+  const { holdings, cryptoTotal, cryptoAmount, money, tradeCrypto, fiat, cryptoSettings, cards, navigate } =
+    useDashboard()
   const [symbol, setSymbol] = useState('')
   const [side, setSide] = useState<'buy' | 'sell'>('buy')
   const [amount, setAmount] = useState('')
+  const [fundingSource, setFundingSource] = useState<'balance' | 'card'>('balance')
+  const [cardId, setCardId] = useState('')
   const [error, setError] = useState('')
+  const [submitting, setSubmitting] = useState(false)
 
   const activeSymbol = holdings.some((holding) => holding.symbol === symbol)
     ? symbol
@@ -472,19 +476,47 @@ export function CryptoView() {
   const selected = holdings.find((holding) => holding.symbol === activeSymbol) ?? null
   const selectedValue = selected?.valueUsd ?? 0
   const walletSymbols = holdings.slice(0, 4).map((holding) => holding.symbol)
+  const availableCards = cards.filter((card) => !card.frozen)
+  const activeCard = availableCards.find((card) => card.id === cardId) ?? availableCards[0] ?? null
+  const value = Number(amount)
+  const safeValue = Number.isFinite(value) && value > 0 ? value : 0
+  const cardFee =
+    side === 'buy' && fundingSource === 'card'
+      ? Math.round(((safeValue * cryptoSettings.cardFeePercent) / 100) * 100) / 100
+      : 0
+  const total = Math.round((safeValue + cardFee) * 100) / 100
+  const tradePaused = side === 'buy' ? !cryptoSettings.buyEnabled : !cryptoSettings.sellEnabled
+  const priceReady = Boolean(selected && selected.priceUsd > 0)
 
-  const submit = (event: FormEvent<HTMLFormElement>) => {
+  const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     if (!selected) {
       setError('No crypto assets are available to trade yet.')
       return
     }
-    const value = Number(amount)
     if (!amount.trim() || !Number.isFinite(value) || value <= 0) {
       setError('Enter an amount greater than $0')
       return
     }
-    const result = tradeCrypto({ symbol: selected.symbol, side, amount: value })
+    if (!priceReady) {
+      setError('Your advisor must set a current price for this asset before trading.')
+      return
+    }
+    if (side === 'buy' && fundingSource === 'card' && !activeCard) {
+      setError('Create or unfreeze a card before funding a purchase with a card.')
+      return
+    }
+    setSubmitting(true)
+    const result = await tradeCrypto({
+      investmentId: selected.id,
+      symbol: selected.symbol,
+      side,
+      amount: value,
+      fundingSource: side === 'sell' ? 'balance' : fundingSource,
+      cardLast4: activeCard?.number.slice(-4),
+      cardBrand: activeCard?.network,
+    })
+    setSubmitting(false)
     if (!result.ok) {
       setError(result.error ?? 'Trade could not be completed')
       return
@@ -499,7 +531,7 @@ export function CryptoView() {
         <div>
           <h2 className="text-xl font-semibold text-brand-950 dark:text-white">Crypto wallet</h2>
           <p className="mt-1 text-sm text-brand-500 dark:text-brand-400">
-            Send and receive supported assets from your custody wallet.
+            Buy, sell, send and receive supported assets from your custody wallet.
           </p>
         </div>
         <CryptoActions />
@@ -537,7 +569,9 @@ export function CryptoView() {
                 <Wallet className="size-6" aria-hidden="true" />
               </span>
               <p className="text-sm font-semibold text-brand-600 dark:text-slate-300">No crypto assets yet</p>
-              <p className="text-xs text-brand-400">Your advisor can add assets to your wallet from the admin panel.</p>
+              <p className="text-xs text-brand-400">
+                Your advisor can add assets, pricing and a receive address from the admin panel.
+              </p>
             </div>
           ) : (
             <ul className="mt-4 space-y-3">
@@ -561,14 +595,14 @@ export function CryptoView() {
 
           <div className="mt-4 flex items-center gap-2 rounded-xl bg-gold-50 px-3.5 py-3 text-xs text-gold-800 dark:bg-gold-400/10 dark:text-gold-200">
             <TrendingUp className="size-4 shrink-0" aria-hidden="true" />
-            Wallet values are managed by your Heritage advisor and update with your session.
+            Wallet values and asset prices are managed by your Heritage advisor.
           </div>
         </Panel>
 
-        <Panel title="Buy & sell" subtitle="Trade crypto with your cash balance">
+        <Panel title="Buy & sell" subtitle="Fund instantly with cash or a saved card">
           {holdings.length === 0 ? (
             <p className="mt-6 text-sm text-brand-500 dark:text-brand-400">
-              There are no crypto assets to trade yet. Ask your advisor to add assets to your wallet.
+              There are no crypto assets to trade yet. Ask your advisor to add an asset and set its current price.
             </p>
           ) : (
             <form onSubmit={submit} className="mt-4 space-y-3">
@@ -616,11 +650,50 @@ export function CryptoView() {
                 ))}
               </div>
 
+              {side === 'buy' && (
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    disabled={!cryptoSettings.allowBalanceFunding}
+                    onClick={() => {
+                      setFundingSource('balance')
+                      setError('')
+                    }}
+                    className={cn(
+                      'flex items-center justify-center gap-1.5 rounded-xl border px-3 py-2.5 text-xs font-semibold transition disabled:cursor-not-allowed disabled:opacity-40',
+                      fundingSource === 'balance'
+                        ? 'border-brand-500 bg-brand-50 text-brand-700 dark:border-brand-400 dark:bg-brand-500/15 dark:text-brand-200'
+                        : 'border-brand-100 text-brand-600 hover:bg-sand-50 dark:border-white/10 dark:text-slate-300 dark:hover:bg-white/5',
+                    )}
+                  >
+                    <Wallet className="size-3.5" aria-hidden="true" /> Account balance
+                  </button>
+                  <button
+                    type="button"
+                    disabled={!cryptoSettings.allowCardFunding}
+                    onClick={() => {
+                      setFundingSource('card')
+                      setError('')
+                    }}
+                    className={cn(
+                      'flex items-center justify-center gap-1.5 rounded-xl border px-3 py-2.5 text-xs font-semibold transition disabled:cursor-not-allowed disabled:opacity-40',
+                      fundingSource === 'card'
+                        ? 'border-brand-500 bg-brand-50 text-brand-700 dark:border-brand-400 dark:bg-brand-500/15 dark:text-brand-200'
+                        : 'border-brand-100 text-brand-600 hover:bg-sand-50 dark:border-white/10 dark:text-slate-300 dark:hover:bg-white/5',
+                    )}
+                  >
+                    <CreditCard className="size-3.5" aria-hidden="true" /> Debit / credit card
+                  </button>
+                </div>
+              )}
+
               <label className="block">
                 <span className="text-sm font-semibold text-brand-700 dark:text-slate-200">Amount (USD)</span>
                 <input
                   type="number"
                   inputMode="decimal"
+                  min="0"
+                  step="0.01"
                   value={amount}
                   onChange={(event) => {
                     setAmount(event.target.value)
@@ -631,19 +704,115 @@ export function CryptoView() {
                 />
               </label>
 
-              <div className="rounded-xl bg-sand-50 px-3.5 py-3 text-xs text-brand-500 dark:bg-white/5 dark:text-brand-400">
-                You hold {money(selectedValue)} in {selected?.name}. {side === 'buy' ? 'Buys use your cash balance.' : 'Proceeds settle to cash.'}
+              <div className="flex flex-wrap gap-1.5">
+                {[100, 500, 1000].map((quick) => (
+                  <button
+                    key={quick}
+                    type="button"
+                    onClick={() => {
+                      setAmount(String(quick))
+                      setError('')
+                    }}
+                    className="rounded-lg bg-brand-50 px-2.5 py-1.5 text-[11px] font-semibold text-brand-600 transition hover:bg-brand-100 dark:bg-white/10 dark:text-slate-300 dark:hover:bg-white/15"
+                  >
+                    {money(quick)}
+                  </button>
+                ))}
               </div>
 
+              {side === 'buy' && fundingSource === 'card' && (
+                <div>
+                  {activeCard ? (
+                    <label className="block">
+                      <span className="text-sm font-semibold text-brand-700 dark:text-slate-200">Pay with</span>
+                      <select
+                        value={activeCard.id}
+                        onChange={(event) => {
+                          setCardId(event.target.value)
+                          setError('')
+                        }}
+                        className={inputClass}
+                      >
+                        {availableCards.map((card) => (
+                          <option key={card.id} value={card.id}>
+                            {card.label} · {card.network} •••• {card.number.slice(-4)}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  ) : (
+                    <div className="rounded-xl border border-dashed border-brand-200 px-3.5 py-3 text-xs text-brand-500 dark:border-white/15 dark:text-brand-400">
+                      <p>No active card is available.</p>
+                      <button
+                        type="button"
+                        onClick={() => navigate('cards')}
+                        className="mt-1 font-semibold text-brand-700 underline underline-offset-2 dark:text-brand-200"
+                      >
+                        Create or unfreeze a card
+                      </button>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              <div className="space-y-1.5 rounded-xl bg-sand-50 px-3.5 py-3 text-xs text-brand-500 dark:bg-white/5 dark:text-brand-400">
+                <div className="flex items-center justify-between">
+                  <span>Asset price</span>
+                  <span className="font-semibold text-brand-800 dark:text-slate-200">
+                    {selected && selected.priceUsd > 0 ? `${money(selected.priceUsd)} / ${selected.symbol}` : 'Unavailable'}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between">
+                  <span>{side === 'buy' ? 'Purchase value' : 'Available to sell'}</span>
+                  <span className="font-semibold text-brand-800 dark:text-slate-200">
+                    {side === 'buy' ? money(safeValue) : money(selectedValue)}
+                  </span>
+                </div>
+                {side === 'buy' && fundingSource === 'card' && (
+                  <div className="flex items-center justify-between">
+                    <span>Card fee ({cryptoSettings.cardFeePercent}%)</span>
+                    <span className="font-semibold text-brand-800 dark:text-slate-200">{money(cardFee)}</span>
+                  </div>
+                )}
+                <div className="flex items-center justify-between border-t border-brand-100 pt-1.5 dark:border-white/10">
+                  <span className="font-semibold text-brand-700 dark:text-slate-200">
+                    {side === 'buy' ? (fundingSource === 'card' ? 'Total charged' : 'Total from balance') : 'Proceeds to balance'}
+                  </span>
+                  <span className="font-bold text-brand-950 dark:text-white">
+                    {side === 'buy' ? money(total) : money(safeValue)}
+                  </span>
+                </div>
+              </div>
+
+              {!priceReady && (
+                <p className="text-xs font-medium text-gold-600 dark:text-gold-300">
+                  Your advisor must set a current price for this asset before trading.
+                </p>
+              )}
+              {tradePaused && (
+                <p className="text-xs font-medium text-gold-600 dark:text-gold-300">
+                  {side === 'buy' ? 'Crypto purchases are currently paused.' : 'Crypto sales are currently paused.'}
+                </p>
+              )}
+              {side === 'buy' && fundingSource === 'card' && cryptoSettings.cardFeePercent > 0 && !tradePaused && (
+                <p className="text-[11px] text-brand-400">
+                  A {cryptoSettings.cardFeePercent}% card processing fee is included in the total. Your card is charged once.
+                </p>
+              )}
               {error && <p className="text-xs font-medium text-rose-500">{error}</p>}
 
               <button
                 type="submit"
-                className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-brand-950 px-5 py-3 text-sm font-semibold text-white transition hover:bg-brand-800 dark:bg-white dark:text-brand-950 dark:hover:bg-brand-100"
+                disabled={submitting || tradePaused || !selected || !priceReady}
+                className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-brand-950 px-5 py-3 text-sm font-semibold text-white transition hover:bg-brand-800 disabled:cursor-not-allowed disabled:opacity-60 dark:bg-white dark:text-brand-950 dark:hover:bg-brand-100"
               >
                 <Coins className="size-4" aria-hidden="true" />
-                {side === 'buy' ? 'Buy' : 'Sell'} {selected?.symbol}
+                {submitting
+                  ? 'Processing…'
+                  : `${side === 'buy' ? 'Buy' : 'Sell'} ${selected?.symbol}${side === 'buy' && fundingSource === 'card' ? ' with card' : ''}`}
               </button>
+
+              <p className="text-[11px] leading-relaxed text-brand-400">{cryptoSettings.tradeConfirmationNote}</p>
             </form>
           )}
         </Panel>
