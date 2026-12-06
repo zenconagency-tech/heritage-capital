@@ -54,6 +54,12 @@
   force = true
 
 [[redirects]]
+  from = "/api/payments/*"
+  to = "/.netlify/functions/admin/payments/:splat"
+  status = 200
+  force = true
+
+[[redirects]]
   from = "/api/investment-plans"
   to = "/.netlify/functions/admin/investment-plans"
   status = 200

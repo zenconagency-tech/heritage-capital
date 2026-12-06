@@ -37,6 +37,7 @@ import {
   defaultCardSettings,
   defaultCryptoSettings,
   defaultDepositSettings,
+  defaultPaymentSettings,
   depositMember,
   fetchCardSettings,
   fetchCryptoSettings,
@@ -45,6 +46,7 @@ import {
   fetchMemberInvestments,
   fetchMemberStatus,
   fetchMemberTransactions,
+  fetchPaymentSettings,
   payMember,
   sendMemberCrypto,
   tradeMemberCrypto,
@@ -52,6 +54,7 @@ import {
 } from '../services/contentApi'
 import type { MemberTransaction } from '../services/contentApi'
 import type { DepositSettings } from '../services/contentApi'
+import type { PaymentSettings } from '../services/contentApi'
 
 const makeId = () => Math.random().toString(36).slice(2, 10)
 
@@ -112,6 +115,7 @@ export function Dashboard() {
   const [cryptoSettings, setCryptoSettings] = useState<CryptoSettings>(defaultCryptoSettings)
   const [cardSettings, setCardSettings] = useState<CardSettings>(defaultCardSettings)
   const [depositSettings, setDepositSettings] = useState<DepositSettings>(defaultDepositSettings)
+  const [paymentSettings, setPaymentSettings] = useState<PaymentSettings>(defaultPaymentSettings)
 
   const [displayName, setDisplayName] = useState('')
   const [email, setEmail] = useState(session?.email ?? '')
@@ -152,19 +156,22 @@ export function Dashboard() {
       fetchMemberCards(memberEmail),
       fetchCardSettings(),
       fetchDepositSettings(),
-    ]).then(([status, investments, memberTransactions, settings, memberCards, cardPolicy, depositPolicy]) => {
-      if (!active) return
+      fetchPaymentSettings(),
+    ]).then(
+      ([status, investments, memberTransactions, settings, memberCards, cardPolicy, depositPolicy, paymentPolicy]) => {
+        if (!active) return
 
-      const memberName = status.name.trim() || displayNameFromEmail(memberEmail)
-      setDisplayName((current) => current || memberName)
-      setCards(
-        memberCards.map((card) => ({
-          ...card,
-          holder: card.holder || memberName.toUpperCase(),
-        })),
-      )
-      setCardSettings(cardPolicy)
-      setDepositSettings(depositPolicy)
+        const memberName = status.name.trim() || displayNameFromEmail(memberEmail)
+        setDisplayName((current) => current || memberName)
+        setCards(
+          memberCards.map((card) => ({
+            ...card,
+            holder: card.holder || memberName.toUpperCase(),
+          })),
+        )
+        setCardSettings(cardPolicy)
+        setDepositSettings(depositPolicy)
+        setPaymentSettings(paymentPolicy)
       setEmail((current) => (status.email ? status.email : current))
       setAccountNumber(status.accountNumber ?? '')
       setRoutingNumber(status.routingNumber ?? '')
@@ -289,15 +296,20 @@ export function Dashboard() {
     toast: string
   }) => {
     const memberEmail = (session?.email ?? email).trim().toLowerCase()
-    const previous = fiat
-    setFiat((current) => Math.max(0, current - amount))
-
     if (!memberEmail) {
+      setFiat((current) => Math.max(0, current - amount))
       addTransaction({ name, category, amount, type: 'debit' })
       pushNotification(title, body)
       showToast(toast)
       return
     }
+    if (!paymentSettings.paymentsEnabled) {
+      showToast('Payments are currently paused.')
+      return
+    }
+
+    const previous = fiat
+    setFiat((current) => Math.max(0, current - amount))
 
     const result = await payMember({ email: memberEmail, name, category, amountUsd: amount })
     if (result.data?.transaction) {

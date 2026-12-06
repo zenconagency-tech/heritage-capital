@@ -297,6 +297,22 @@ export async function updateAdminDepositSettings(payload: DepositSettingsRecord)
   })
 }
 
+// --- Payment settings -------------------------------------------------------
+export type PaymentSettingsRecord = {
+  paymentsEnabled: boolean
+}
+
+export async function fetchAdminPaymentSettings() {
+  return request<{ settings: PaymentSettingsRecord }>('/api/admin/payment-settings')
+}
+
+export async function updateAdminPaymentSettings(payload: PaymentSettingsRecord) {
+  return request<{ settings: PaymentSettingsRecord }>('/api/admin/payment-settings', {
+    method: 'PUT',
+    body: JSON.stringify(payload),
+  })
+}
+
 export async function listCards() {
   return request<AdminCardRecord[]>('/api/admin/cards')
 }

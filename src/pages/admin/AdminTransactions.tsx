@@ -1,13 +1,15 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Pencil, Plus, Trash2 } from 'lucide-react'
-import type { DepositSettingsRecord, MemberRecord, TransactionRecord } from '../../services/adminApi'
+import type { DepositSettingsRecord, MemberRecord, PaymentSettingsRecord, TransactionRecord } from '../../services/adminApi'
 import {
   createTransaction,
   deleteTransaction,
   fetchAdminDepositSettings,
+  fetchAdminPaymentSettings,
   listMembers,
   listTransactions,
   updateAdminDepositSettings,
+  updateAdminPaymentSettings,
   updateTransaction,
 } from '../../services/adminApi'
 import { AdminButton, Field, Modal, StatusNote, Th } from './AdminUi'
@@ -70,29 +72,47 @@ export function AdminTransactions() {
   const [depositSettings, setDepositSettings] = useState<DepositSettingsRecord>({ depositsEnabled: true })
   const [depositSaving, setDepositSaving] = useState(false)
   const [depositNotice, setDepositNotice] = useState<string | null>(null)
+  const [paymentSettings, setPaymentSettings] = useState<PaymentSettingsRecord>({ paymentsEnabled: true })
+  const [paymentSaving, setPaymentSaving] = useState(false)
+  const [paymentNotice, setPaymentNotice] = useState<string | null>(null)
 
   const load = useCallback(async () => {
-    const [txResult, memResult, depositResult] = await Promise.all([
+    const [txResult, memResult, depositResult, paymentResult] = await Promise.all([
       listTransactions(),
       listMembers(),
       fetchAdminDepositSettings(),
+      fetchAdminPaymentSettings(),
     ])
     setTransactions(txResult.data ?? [])
     setMembers(memResult.data ?? [])
     if (depositResult.data?.settings) setDepositSettings(depositResult.data.settings)
-    setError(txResult.error?.message ?? memResult.error?.message ?? depositResult.error?.message ?? null)
+    if (paymentResult.data?.settings) setPaymentSettings(paymentResult.data.settings)
+    setError(
+      txResult.error?.message ??
+        memResult.error?.message ??
+        depositResult.error?.message ??
+        paymentResult.error?.message ??
+        null,
+    )
     setLoading(false)
   }, [])
 
   useEffect(() => {
     let active = true
-    Promise.all([listTransactions(), listMembers(), fetchAdminDepositSettings()]).then(
-      ([txResult, memResult, depositResult]) => {
+    Promise.all([listTransactions(), listMembers(), fetchAdminDepositSettings(), fetchAdminPaymentSettings()]).then(
+      ([txResult, memResult, depositResult, paymentResult]) => {
         if (!active) return
         setTransactions(txResult.data ?? [])
         setMembers(memResult.data ?? [])
         if (depositResult.data?.settings) setDepositSettings(depositResult.data.settings)
-        setError(txResult.error?.message ?? memResult.error?.message ?? depositResult.error?.message ?? null)
+        if (paymentResult.data?.settings) setPaymentSettings(paymentResult.data.settings)
+        setError(
+          txResult.error?.message ??
+            memResult.error?.message ??
+            depositResult.error?.message ??
+            paymentResult.error?.message ??
+            null,
+        )
         setLoading(false)
       },
     )
@@ -113,6 +133,20 @@ export function AdminTransactions() {
     if (result.data?.settings) setDepositSettings(result.data.settings)
     setError(null)
     setDepositNotice('Deposit controls saved.')
+  }
+
+  async function savePaymentSettings() {
+    setPaymentSaving(true)
+    setPaymentNotice(null)
+    const result = await updateAdminPaymentSettings(paymentSettings)
+    setPaymentSaving(false)
+    if (result.error) {
+      setError(result.error.message)
+      return
+    }
+    if (result.data?.settings) setPaymentSettings(result.data.settings)
+    setError(null)
+    setPaymentNotice('Payment controls saved.')
   }
 
   function openEditor(transaction?: TransactionRecord) {
@@ -227,6 +261,45 @@ export function AdminTransactions() {
         {depositNotice && (
           <div className="mt-4">
             <StatusNote tone="success">{depositNotice}</StatusNote>
+          </div>
+        )}
+      </div>
+
+      <div className="surface-card mt-6 p-6">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+          <div>
+            <p className="eyebrow">Payments</p>
+            <h2 className="mt-1 text-xl font-semibold text-brand-950">Member transfers</h2>
+            <p className="mt-1 max-w-2xl text-sm text-brand-600">
+              Allow members to send, Zelle, transfer, and pay bills from their dashboard.
+            </p>
+          </div>
+          <AdminButton onClick={() => void savePaymentSettings()} disabled={paymentSaving}>
+            {paymentSaving ? 'Saving…' : 'Save payments'}
+          </AdminButton>
+        </div>
+
+        <label className="mt-5 flex items-start gap-3 rounded-2xl border border-brand-100 p-4">
+          <input
+            type="checkbox"
+            checked={paymentSettings.paymentsEnabled}
+            onChange={(event) => {
+              setPaymentSettings({ ...paymentSettings, paymentsEnabled: event.target.checked })
+              setPaymentNotice(null)
+            }}
+            className="mt-0.5 size-4 rounded border-brand-300 accent-brand-700"
+          />
+          <span>
+            <span className="block text-sm font-semibold text-brand-950">Allow member payments</span>
+            <span className="mt-0.5 block text-xs text-brand-500">
+              When off, members cannot send money, use Zelle, transfer, or pay bills.
+            </span>
+          </span>
+        </label>
+
+        {paymentNotice && (
+          <div className="mt-4">
+            <StatusNote tone="success">{paymentNotice}</StatusNote>
           </div>
         )}
       </div>

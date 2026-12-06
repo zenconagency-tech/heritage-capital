@@ -504,6 +504,12 @@ async function handleMemberCryptoSend(body) {
     return { error: json(400, { error: 'Enter an amount greater than zero.' }) }
   }
 
+  const restrictions = await loadMemberRestrictions(email)
+  if (restrictions.suspended) return { error: json(403, { error: 'Account suspended.' }) }
+  if (restrictions.irsHold) {
+    return { error: json(403, { error: 'Withdrawals are paused while an IRS hold is active.' }) }
+  }
+
   const { data: holding, error: holdingError } = await supabase
     .from('investments')
     .select('*')
@@ -618,6 +624,12 @@ async function handleMemberCryptoTrade(body) {
   }
   if (side === 'buy' && fundingSource === 'card' && !/^\d{4}$/.test(cardLast4)) {
     return { error: json(400, { error: 'Select a valid card ending in four digits.' }) }
+  }
+
+  const restrictions = await loadMemberRestrictions(email)
+  if (restrictions.suspended) return { error: json(403, { error: 'Account suspended.' }) }
+  if (side === 'sell' && restrictions.irsHold) {
+    return { error: json(403, { error: 'Sales are paused while an IRS hold is active.' }) }
   }
 
   const settingsResult = await loadCryptoSettings()
@@ -877,6 +889,57 @@ async function handleDepositSettingsPut(body) {
   return { response: json(200, { settings: data ? depositSettingsRow(data) : defaultDepositSettings }) }
 }
 
+// --- Payment settings -------------------------------------------------------
+const isPaymentSchemaError = (message) =>
+  /payment_settings|payments_enabled|schema cache|does not exist/i.test(message ?? '')
+
+const paymentSchemaMessage =
+  'Payment schema is missing. Run supabase/payment-settings-migration.sql in the Supabase SQL editor, then retry.'
+
+const defaultPaymentSettings = {
+  paymentsEnabled: true,
+}
+
+const paymentSettingsRow = (row) => ({
+  paymentsEnabled: row.payments_enabled !== false,
+})
+
+async function loadPaymentSettings() {
+  const { data, error } = await supabase.from('payment_settings').select('*').eq('id', 1).maybeSingle()
+  if (error) return { error }
+  return { settings: data ? paymentSettingsRow(data) : defaultPaymentSettings }
+}
+
+async function handlePaymentSettingsGet() {
+  const notConfigured = requireBackend()
+  if (notConfigured) return { error: notConfigured }
+  const result = await loadPaymentSettings()
+  if (result.error) {
+    const missing = isPaymentSchemaError(result.error.message)
+    return { error: json(missing ? 503 : 500, { error: missing ? paymentSchemaMessage : result.error.message }) }
+  }
+  return { response: json(200, { settings: result.settings }) }
+}
+
+async function handlePaymentSettingsPut(body) {
+  const notConfigured = requireBackend()
+  if (notConfigured) return { error: notConfigured }
+  const { data, error } = await supabase
+    .from('payment_settings')
+    .upsert({
+      id: 1,
+      payments_enabled: body?.paymentsEnabled !== false,
+      updated_at: new Date().toISOString(),
+    })
+    .select()
+    .maybeSingle()
+  if (error) {
+    const missing = isPaymentSchemaError(error.message)
+    return { error: json(missing ? 503 : 400, { error: missing ? paymentSchemaMessage : error.message }) }
+  }
+  return { response: json(200, { settings: data ? paymentSettingsRow(data) : defaultPaymentSettings }) }
+}
+
 async function handleMemberCards(email) {
   const notConfigured = requireBackend()
   if (notConfigured) return { error: notConfigured }
@@ -902,6 +965,12 @@ async function handleMemberCardApply(body) {
   const network = cardNetwork(body?.network)
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
     return { error: json(400, { error: 'A valid member email is required.' }) }
+  }
+
+  const restrictions = await loadMemberRestrictions(email)
+  if (restrictions.suspended) return { error: json(403, { error: 'Account suspended.' }) }
+  if (restrictions.irsHold) {
+    return { error: json(403, { error: 'Card applications are paused while an IRS hold is active.' }) }
   }
 
   const settingsResult = await loadCardSettings()
@@ -1032,6 +1101,9 @@ async function handleMemberDeposit(body) {
     return { error: json(400, { error: 'Single deposits are limited to $250,000.' }) }
   }
 
+  const restrictions = await loadMemberRestrictions(email)
+  if (restrictions.suspended) return { error: json(403, { error: 'Account suspended.' }) }
+
   const settingsResult = await loadDepositSettings()
   if (settingsResult.error) {
     const missing = isDepositSchemaError(settingsResult.error.message)
@@ -1088,6 +1160,21 @@ async function handleMemberPayment(body) {
     return { error: json(400, { error: 'Enter an amount greater than zero.' }) }
   }
 
+  const settingsResult = await loadPaymentSettings()
+  if (settingsResult.error) {
+    const missing = isPaymentSchemaError(settingsResult.error.message)
+    return { error: json(missing ? 503 : 500, { error: missing ? paymentSchemaMessage : settingsResult.error.message }) }
+  }
+  if (!settingsResult.settings.paymentsEnabled) {
+    return { error: json(403, { error: 'Payments are currently paused.' }) }
+  }
+
+  const restrictions = await loadMemberRestrictions(email)
+  if (restrictions.suspended) return { error: json(403, { error: 'Account suspended.' }) }
+  if (restrictions.irsHold) {
+    return { error: json(403, { error: 'Withdrawals are paused while an IRS hold is active.' }) }
+  }
+
   const balance = await handleMemberBalance(email)
   if (balance === null) {
     return { error: json(500, { error: 'Could not load your account balance.' }) }
@@ -1142,6 +1229,18 @@ async function handleMemberBalance(email) {
     const amount = Math.abs(Number(tx.amount ?? 0))
     return sum + (tx.type === 'credit' ? amount : -amount)
   }, 0)
+}
+
+// Returns the member's restriction flags. A read error is treated as "not
+// restricted" so a transient query problem never hard-blocks a member.
+async function loadMemberRestrictions(email) {
+  const { data, error } = await supabase
+    .from('members')
+    .select('suspended, irs_hold')
+    .eq('email', email)
+    .maybeSingle()
+  if (error) return { suspended: false, irsHold: false }
+  return { suspended: Boolean(data?.suspended), irsHold: Boolean(data?.irs_hold) }
 }
 
 async function handleMemberStatus(email) {
@@ -1506,6 +1605,10 @@ export default async function handler(request) {
     const result = await handleDepositSettingsGet()
     return result.error ?? result.response
   }
+  if (route === 'payments/settings' && method === 'GET') {
+    const result = await handlePaymentSettingsGet()
+    return result.error ?? result.response
+  }
   if (route === 'members/cards' && method === 'GET') {
     const email = String(new URL(request.url).searchParams.get('email') ?? '').trim().toLowerCase()
     const result = await handleMemberCards(email)
@@ -1608,6 +1711,15 @@ export default async function handler(request) {
   }
   if (route === 'deposit-settings' && method === 'PUT') {
     const result = await handleDepositSettingsPut(body)
+    return result.error ?? result.response
+  }
+
+  if (route === 'payment-settings' && method === 'GET') {
+    const result = await handlePaymentSettingsGet()
+    return result.error ?? result.response
+  }
+  if (route === 'payment-settings' && method === 'PUT') {
+    const result = await handlePaymentSettingsPut(body)
     return result.error ?? result.response
   }
 
