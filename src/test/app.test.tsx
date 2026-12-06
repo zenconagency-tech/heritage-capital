@@ -551,6 +551,93 @@ describe('Heritage Capital interactions', () => {
     })).toBe(true)
   })
 
+  it('persists a send-money transfer and debits the balance', async () => {
+    const user = userEvent.setup()
+    window.history.pushState({}, '', '/dashboard')
+    localStorage.setItem(
+      'heritage-session',
+      JSON.stringify({ email: 'holder@example.com', signedInAt: Date.now() }),
+    )
+    const fetchMock = vi.fn().mockImplementation((input: string | URL | Request, init?: RequestInit) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url
+      if (url.includes('/api/members/status')) {
+        return Promise.resolve({
+          ok: true,
+          headers: { get: () => 'application/json' },
+          json: async () => ({ balance: 1000, name: 'Ada Holder', email: 'holder@example.com' }),
+        })
+      }
+      if (url.includes('/api/members/payment') && init?.method === 'POST') {
+        return Promise.resolve({
+          ok: true,
+          headers: { get: () => 'application/json' },
+          json: async () => ({
+            ok: true,
+            balance: 800,
+            transaction: {
+              id: 'tx-pay',
+              name: 'Sam Rivera',
+              type: 'debit',
+              amount: 200,
+              dateTime: new Date().toISOString(),
+              category: 'Transfer',
+            },
+          }),
+        })
+      }
+      if (url.includes('/api/members/cards')) {
+        return Promise.resolve({
+          ok: true,
+          headers: { get: () => 'application/json' },
+          json: async () => ({ cards: [] }),
+        })
+      }
+      if (url.includes('/api/cards/settings')) {
+        return Promise.resolve({
+          ok: true,
+          headers: { get: () => 'application/json' },
+          json: async () => ({ settings: { cardsEnabled: true, issuanceFeeUsd: 25, issuanceNote: '' } }),
+        })
+      }
+      if (url.includes('/api/members/investments')) {
+        return Promise.resolve({
+          ok: true,
+          headers: { get: () => 'application/json' },
+          json: async () => ({ investments: [] }),
+        })
+      }
+      if (url.includes('/api/members/transactions')) {
+        return Promise.resolve({
+          ok: true,
+          headers: { get: () => 'application/json' },
+          json: async () => ({ transactions: [] }),
+        })
+      }
+      return Promise.resolve({
+        ok: true,
+        headers: { get: () => 'application/json' },
+        json: async () => ({}),
+      })
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    render(<App />)
+
+    await user.click(await screen.findByRole('button', { name: /Send money/ }))
+    const recipientInput = screen.getByLabelText(/Recipient/)
+    await user.clear(recipientInput)
+    await user.type(recipientInput, 'Sam Rivera')
+    const amountInput = screen.getByLabelText(/Amount/)
+    await user.clear(amountInput)
+    await user.type(amountInput, '200')
+    await user.click(screen.getByRole('button', { name: 'Send payment' }))
+
+    expect((await screen.findAllByText('$800.00')).length).toBeGreaterThan(0)
+    expect(fetchMock.mock.calls.some(([input, init]) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url
+      return url.includes('/api/members/payment') && init?.method === 'POST'
+    })).toBe(true)
+  })
+
   it('signs in and lands on the dashboard', async () => {
     const user = userEvent.setup()
     const fetchMock = vi.fn().mockResolvedValue({

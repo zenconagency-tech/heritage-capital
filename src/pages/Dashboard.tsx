@@ -45,6 +45,7 @@ import {
   fetchMemberInvestments,
   fetchMemberStatus,
   fetchMemberTransactions,
+  payMember,
   sendMemberCrypto,
   tradeMemberCrypto,
   updateMemberCard,
@@ -272,11 +273,65 @@ export function Dashboard() {
   const markRead = (id: string) =>
     setNotifications((current) => current.map((item) => (item.id === id ? { ...item, read: true } : item)))
 
-  const sendMoney = ({ recipient, amount, memo }: SendInput) => {
+  const persistDebit = async ({
+    name,
+    category,
+    amount,
+    title,
+    body,
+    toast,
+  }: {
+    name: string
+    category: string
+    amount: number
+    title: string
+    body: string
+    toast: string
+  }) => {
+    const memberEmail = (session?.email ?? email).trim().toLowerCase()
+    const previous = fiat
     setFiat((current) => Math.max(0, current - amount))
-    addTransaction({ name: recipient, category: 'Transfer', amount, type: 'debit' })
-    pushNotification('Payment sent', `${money(amount)} was sent to ${recipient}.${memo ? ` Memo: ${memo}` : ''}`)
-    showToast(`${money(amount)} sent to ${recipient}`)
+
+    if (!memberEmail) {
+      addTransaction({ name, category, amount, type: 'debit' })
+      pushNotification(title, body)
+      showToast(toast)
+      return
+    }
+
+    const result = await payMember({ email: memberEmail, name, category, amountUsd: amount })
+    if (result.data?.transaction) {
+      setFiat(result.data.balance)
+      addTransaction({
+        name: result.data.transaction.name,
+        category: result.data.transaction.category || category,
+        amount: Number(result.data.transaction.amount) || amount,
+        type: result.data.transaction.type,
+      })
+      pushNotification(title, body)
+      showToast(toast)
+      return
+    }
+    if (result.error && (result.error.status !== 0 || !import.meta.env.DEV)) {
+      setFiat(previous)
+      showToast(result.error.message)
+      return
+    }
+
+    addTransaction({ name, category, amount, type: 'debit' })
+    pushNotification(title, body)
+    showToast(toast)
+  }
+
+  const sendMoney = ({ recipient, amount, memo }: SendInput) => {
+    void persistDebit({
+      name: recipient.trim(),
+      category: 'Transfer',
+      amount,
+      title: 'Payment sent',
+      body: `${money(amount)} was sent to ${recipient}.${memo ? ` Memo: ${memo}` : ''}`,
+      toast: `${money(amount)} sent to ${recipient}`,
+    })
   }
 
   const addMoney = async ({ amount, source }: AddMoneyInput) => {
@@ -319,24 +374,36 @@ export function Dashboard() {
   }
 
   const sendZelle = ({ recipient, amount, memo }: ZelleInput) => {
-    setFiat((current) => Math.max(0, current - amount))
-    addTransaction({ name: recipient, category: 'Zelle', amount, type: 'debit' })
-    pushNotification('Zelle transfer sent', `${money(amount)} was sent to ${recipient}.${memo ? ` Note: ${memo}` : ''}`)
-    showToast(`${money(amount)} sent via Zelle`)
+    void persistDebit({
+      name: recipient.trim(),
+      category: 'Zelle',
+      amount,
+      title: 'Zelle transfer sent',
+      body: `${money(amount)} was sent to ${recipient}.${memo ? ` Note: ${memo}` : ''}`,
+      toast: `${money(amount)} sent via Zelle`,
+    })
   }
 
   const transfer = ({ to, amount, memo, method }: TransferInput) => {
-    setFiat((current) => Math.max(0, current - amount))
-    addTransaction({ name: to, category: method === 'Wire' ? 'Wire' : 'Transfer', amount, type: 'debit' })
-    pushNotification('Transfer initiated', `${money(amount)} is on its way to ${to} via ${method}.${memo ? ` Memo: ${memo}` : ''}`)
-    showToast(`${money(amount)} transfer scheduled`)
+    void persistDebit({
+      name: to.trim(),
+      category: method === 'Wire' ? 'Wire' : 'Transfer',
+      amount,
+      title: 'Transfer initiated',
+      body: `${money(amount)} is on its way to ${to} via ${method}.${memo ? ` Memo: ${memo}` : ''}`,
+      toast: `${money(amount)} transfer scheduled`,
+    })
   }
 
   const payBill = ({ payee, amount, category }: PayBillInput) => {
-    setFiat((current) => Math.max(0, current - amount))
-    addTransaction({ name: payee, category, amount, type: 'debit' })
-    pushNotification('Bill scheduled', `${money(amount)} to ${payee} has been scheduled.`)
-    showToast(`${money(amount)} bill scheduled for ${payee}`)
+    void persistDebit({
+      name: payee.trim(),
+      category: category.trim() || 'Bill',
+      amount,
+      title: 'Bill scheduled',
+      body: `${money(amount)} to ${payee} has been scheduled.`,
+      toast: `${money(amount)} bill scheduled for ${payee}`,
+    })
   }
 
   const requestMoney = ({ from, amount, note }: RequestInput) => {

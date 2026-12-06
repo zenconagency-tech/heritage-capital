@@ -1068,9 +1068,61 @@ async function handleMemberDeposit(body) {
   }
 }
 
+// --- Member payment (public write for transfer flows) ------------------------
+// Send/Zelle/Transfer/Pay-bill all debit the balance as a single atomic
+// transaction, mirroring the deposit flow.
+async function handleMemberPayment(body) {
+  const notConfigured = requireBackend()
+  if (notConfigured) return { error: notConfigured }
+
+  const email = String(body?.email ?? '').trim().toLowerCase()
+  const name = String(body?.name ?? '').trim().slice(0, 120)
+  const category = String(body?.category ?? '').trim().slice(0, 40) || 'Transfer'
+  const amountUsd = Number(body?.amountUsd)
+
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    return { error: json(400, { error: 'A valid member email is required.' }) }
+  }
+  if (!name) return { error: json(400, { error: 'Enter a recipient or payee.' }) }
+  if (!Number.isFinite(amountUsd) || amountUsd <= 0) {
+    return { error: json(400, { error: 'Enter an amount greater than zero.' }) }
+  }
+
+  const balance = await handleMemberBalance(email)
+  if (balance === null) {
+    return { error: json(500, { error: 'Could not load your account balance.' }) }
+  }
+  if (amountUsd > balance + 0.005) {
+    return { error: json(400, { error: 'Insufficient account balance for this payment.' }) }
+  }
+
+  const { data: transaction, error } = await supabase
+    .from('transactions')
+    .insert({
+      member_email: email,
+      name,
+      datetime: new Date().toISOString(),
+      type: 'debit',
+      status: 'successful',
+      amount: roundUsd(amountUsd),
+      category,
+      affects_balance: true,
+      funding_source: 'balance',
+    })
+    .select()
+    .maybeSingle()
+  if (error) return { error: json(400, { error: error.message }) }
+
+  return {
+    response: json(200, {
+      ok: true,
+      transaction: transaction ? transactionRow(transaction) : null,
+      balance: roundUsd(Math.max(0, balance - amountUsd)),
+    }),
+  }
+}
+
 // --- Member status (public read for the dashboard) ---------------------------
-// Balance is derived from the member's successful transaction records written
-// by the admin, matching the Worker implementation.
 async function handleMemberBalance(email) {
   let { data, error } = await supabase
     .from('transactions')
@@ -1483,6 +1535,10 @@ export default async function handler(request) {
   }
   if (route === 'members/deposit' && method === 'POST') {
     const result = await handleMemberDeposit(body)
+    return result.error ?? result.response
+  }
+  if (route === 'members/payment' && method === 'POST') {
+    const result = await handleMemberPayment(body)
     return result.error ?? result.response
   }
   if (route === 'members/status' && method === 'GET') {

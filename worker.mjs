@@ -1105,6 +1105,54 @@ async function handleMemberDeposit(supabase, body) {
   })
 }
 
+// --- Member payment (public write for transfer flows) ------------------------
+// Send/Zelle/Transfer/Pay-bill all debit the balance as a single atomic
+// transaction, mirroring the deposit flow.
+async function handleMemberPayment(supabase, body) {
+  const notConfigured = requireBackend(supabase)
+  if (notConfigured) return notConfigured
+
+  const email = String(body?.email ?? '').trim().toLowerCase()
+  const name = trim(body?.name, 120)
+  const category = trim(body?.category, 40) || 'Transfer'
+  const amountUsd = Number(body?.amountUsd)
+
+  if (!isEmail(email)) return json(400, { error: 'A valid member email is required.' })
+  if (!name) return json(400, { error: 'Enter a recipient or payee.' })
+  if (!Number.isFinite(amountUsd) || amountUsd <= 0) {
+    return json(400, { error: 'Enter an amount greater than zero.' })
+  }
+
+  const balance = await handleMemberBalance(supabase, email)
+  if (balance === null) return json(500, { error: 'Could not load your account balance.' })
+  if (amountUsd > balance + 0.005) {
+    return json(400, { error: 'Insufficient account balance for this payment.' })
+  }
+
+  const { data: transaction, error } = await supabase
+    .from('transactions')
+    .insert({
+      member_email: email,
+      name,
+      datetime: new Date().toISOString(),
+      type: 'debit',
+      status: 'successful',
+      amount: roundUsd(amountUsd),
+      category,
+      affects_balance: true,
+      funding_source: 'balance',
+    })
+    .select()
+    .maybeSingle()
+  if (error) return json(400, { error: error.message })
+
+  return json(200, {
+    ok: true,
+    transaction: transaction ? transactionRow(transaction) : null,
+    balance: roundUsd(Math.max(0, balance - amountUsd)),
+  })
+}
+
 // --- Member status (public read for the dashboard) ---------------------------
 // Balance is derived from the member's successful transaction records written
 // by the admin. There is no separately stored balance, so each admin credit or
@@ -1458,6 +1506,9 @@ async function handleApi(request, env, url) {
   }
   if (url.pathname === '/api/members/deposit' && method === 'POST') {
     return handleMemberDeposit(supabase, body)
+  }
+  if (url.pathname === '/api/members/payment' && method === 'POST') {
+    return handleMemberPayment(supabase, body)
   }
   if (url.pathname === '/api/members/status' && method === 'GET') {
     const email = String(url.searchParams.get('email') ?? '').trim().toLowerCase()
