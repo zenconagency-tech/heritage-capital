@@ -153,7 +153,21 @@ export const localeOptions: LocaleOption[] = [
 export type SendInput = { recipient: string; amount: number; memo: string; method?: string }
 export type AddMoneyInput = { amount: number; source: string }
 export type ZelleInput = { recipient: string; amount: number; memo: string }
-export type TransferInput = { to: string; amount: number; memo: string; method: string }
+export type TransferType = 'domestic' | 'international'
+
+export type TransferInput = {
+  transferType: TransferType
+  to: string
+  amount: number
+  memo: string
+  // Domestic transfers use an ABA routing number; international transfers use
+  // a SWIFT/BIC code (plus an optional correspondent-bank code). Both use an
+  // account number (or IBAN).
+  routingNumber?: string
+  swiftCode?: string
+  intermediarySwiftCode?: string
+  accountNumber: string
+}
 export type PayBillInput = { payee: string; amount: number; category: string; memo: string }
 export type RequestInput = { from: string; amount: number; note: string }
 export type TradeInput = {

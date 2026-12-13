@@ -52,7 +52,7 @@ import {
   tradeMemberCrypto,
   updateMemberCard,
 } from '../services/contentApi'
-import type { MemberTransaction } from '../services/contentApi'
+import type { MemberTransaction, MemberTransferDetails } from '../services/contentApi'
 import type { DepositSettings } from '../services/contentApi'
 import type { PaymentSettings } from '../services/contentApi'
 
@@ -287,6 +287,7 @@ export function Dashboard() {
     title,
     body,
     toast,
+    transfer,
   }: {
     name: string
     category: string
@@ -294,6 +295,7 @@ export function Dashboard() {
     title: string
     body: string
     toast: string
+    transfer?: MemberTransferDetails
   }) => {
     const memberEmail = (session?.email ?? email).trim().toLowerCase()
     if (!memberEmail) {
@@ -311,7 +313,7 @@ export function Dashboard() {
     const previous = fiat
     setFiat((current) => Math.max(0, current - amount))
 
-    const result = await payMember({ email: memberEmail, name, category, amountUsd: amount })
+    const result = await payMember({ email: memberEmail, name, category, amountUsd: amount, transfer })
     if (result.data?.transaction) {
       setFiat(result.data.balance)
       addTransaction({
@@ -396,14 +398,39 @@ export function Dashboard() {
     })
   }
 
-  const transfer = ({ to, amount, memo, method }: TransferInput) => {
+  const transfer = ({
+    to,
+    amount,
+    memo,
+    transferType,
+    accountNumber,
+    routingNumber,
+    swiftCode,
+    intermediarySwiftCode,
+  }: TransferInput) => {
+    const international = transferType === 'international'
+    const accountMask = `•••• ${accountNumber.slice(-4)}`
+    const destination = international
+      ? `IBAN ${accountMask} via SWIFT ${swiftCode ?? ''}${
+          intermediarySwiftCode ? ` (intermediary ${intermediarySwiftCode})` : ''
+        }`
+      : `account ${accountMask} (routing ${routingNumber ?? ''})`
+
     void persistDebit({
       name: to.trim(),
-      category: method === 'Wire' ? 'Wire' : 'Transfer',
+      category: international ? 'Wire' : 'Transfer',
       amount,
       title: 'Transfer initiated',
-      body: `${money(amount)} is on its way to ${to} via ${method}.${memo ? ` Memo: ${memo}` : ''}`,
+      body: `${money(amount)} is on its way to ${to} via ${international ? 'international wire' : 'ACH'} — ${destination}.${memo ? ` Memo: ${memo}` : ''}`,
       toast: `${money(amount)} transfer scheduled`,
+      // Persist the bank identifiers on the transaction ledger for audit.
+      transfer: {
+        transferType,
+        routingNumber,
+        swiftCode,
+        intermediarySwiftCode,
+        accountNumber,
+      },
     })
   }
 

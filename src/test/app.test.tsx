@@ -638,6 +638,100 @@ describe('Heritage Capital interactions', () => {
     })).toBe(true)
   })
 
+  it('validates domestic and international transfer identifiers', async () => {
+    const user = userEvent.setup()
+    window.history.pushState({}, '', '/dashboard')
+    localStorage.setItem(
+      'heritage-session',
+      JSON.stringify({ email: 'holder@example.com', signedInAt: Date.now() }),
+    )
+    const jsonResponse = (body: unknown) =>
+      Promise.resolve({
+        ok: true,
+        headers: { get: () => 'application/json' },
+        json: async () => body,
+      })
+    const paymentBodies: Array<Record<string, unknown>> = []
+    const fetchMock = vi.fn().mockImplementation((input: string | URL | Request, init?: RequestInit) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url
+      if (url.includes('/api/members/status')) {
+        return jsonResponse({ balance: 1000, name: 'Ada Holder', email: 'holder@example.com' })
+      }
+      if (url.includes('/api/members/payment') && init?.method === 'POST') {
+        paymentBodies.push(JSON.parse(String(init.body)) as Record<string, unknown>)
+        return jsonResponse({
+          ok: true,
+          balance: 900,
+          transaction: {
+            id: 'tx-wire',
+            name: 'Acme GmbH',
+            type: 'debit',
+            amount: 100,
+            dateTime: new Date().toISOString(),
+            category: 'Wire',
+          },
+        })
+      }
+      return jsonResponse({})
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    render(<App />)
+
+    await user.click(await screen.findByRole('button', { name: 'Transfer' }))
+
+    // Domestic transfers show the ABA routing field, not SWIFT.
+    expect(screen.getByLabelText(/Routing \(ABA\) number/)).toBeTruthy()
+    expect(screen.queryByLabelText(/SWIFT \/ BIC code/)).toBeNull()
+
+    // Empty submit surfaces inline validation errors.
+    await user.click(screen.getByRole('button', { name: 'Start transfer' }))
+    expect(await screen.findByText('Routing (ABA) number is required for domestic transfers')).toBeTruthy()
+    expect(screen.getByText('Account number is required')).toBeTruthy()
+
+    // Switching to international swaps routing for SWIFT/BIC.
+    await user.selectOptions(screen.getByLabelText('Transfer type'), 'international')
+    expect(screen.getByLabelText(/SWIFT \/ BIC code/)).toBeTruthy()
+    expect(screen.queryByLabelText(/Routing \(ABA\) number/)).toBeNull()
+
+    await user.type(screen.getByLabelText(/Beneficiary name/), 'Acme GmbH')
+    await user.type(screen.getByLabelText(/SWIFT \/ BIC code/), '12345678')
+    await user.type(screen.getByLabelText(/Account number \/ IBAN/), 'DE89370400440532013000')
+    await user.type(screen.getByLabelText(/Amount/), '100')
+
+    // A SWIFT code must begin with six letters.
+    await user.click(screen.getByRole('button', { name: 'Start transfer' }))
+    expect(await screen.findByText('Use 8 or 11 letters and numbers, starting with 6 letters')).toBeTruthy()
+
+    await user.clear(screen.getByLabelText(/SWIFT \/ BIC code/))
+    await user.type(screen.getByLabelText(/SWIFT \/ BIC code/), 'DEUTGBKBXXX')
+
+    // The optional intermediary SWIFT/BIC is validated when supplied.
+    await user.type(screen.getByLabelText(/Intermediary SWIFT \/ BIC/), '123')
+    await user.click(screen.getByRole('button', { name: 'Start transfer' }))
+    expect(
+      await screen.findByText('Use 8 or 11 letters and numbers, starting with 6 letters'),
+    ).toBeTruthy()
+
+    await user.clear(screen.getByLabelText(/Intermediary SWIFT \/ BIC/))
+    await user.type(screen.getByLabelText(/Intermediary SWIFT \/ BIC/), 'CHASUS33XXX')
+    await user.click(screen.getByRole('button', { name: 'Start transfer' }))
+
+    expect(await screen.findByRole('heading', { name: 'Transfer initiated' })).toBeTruthy()
+    expect(screen.getByText(/SWIFT DEUTGBKBXXX/)).toBeTruthy()
+    expect(screen.getByText(/IBAN •••• 3000/)).toBeTruthy()
+    expect(screen.getByText('Intermediary SWIFT / BIC')).toBeTruthy()
+    expect(screen.getByText('CHASUS33XXX')).toBeTruthy()
+
+    // The bank identifiers are sent to the API for storage on the ledger.
+    expect(paymentBodies.at(-1)).toMatchObject({
+      transferType: 'international',
+      swiftCode: 'DEUTGBKBXXX',
+      intermediarySwiftCode: 'CHASUS33XXX',
+      accountNumber: 'DE89370400440532013000',
+      amountUsd: 100,
+    })
+  })
+
   it('signs in and lands on the dashboard', async () => {
     const user = userEvent.setup()
     const fetchMock = vi.fn().mockResolvedValue({

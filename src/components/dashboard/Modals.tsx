@@ -15,6 +15,7 @@ import {
 } from 'lucide-react'
 import { useDashboard } from './context'
 import { FormModal, Modal, ZelleMark } from './ui'
+import type { ModalField } from './ui'
 import { cn } from './utils'
 
 type Errors = Record<string, string>
@@ -25,6 +26,72 @@ function amountError(raw: string, max?: number) {
   if (!Number.isFinite(value) || value <= 0) return 'Enter an amount greater than $0'
   if (max !== undefined && value > max) return 'Amount exceeds available balance'
   return null
+}
+
+// --- Transfer identifier rules ----------------------------------------------
+// These are enforced again in `validateTransfer` below, which is the single
+// source of truth for the client-side transfer form.
+const ROUTING_NUMBER_PATTERN = /^\d{9}$/
+// SWIFT/BIC: 6 letters (bank code) + 2 alphanumeric (country/location)
+// + optional 3 alphanumeric (branch code).
+const SWIFT_BIC_PATTERN = /^[A-Za-z]{6}[A-Za-z0-9]{2}(?:[A-Za-z0-9]{3})?$/
+// Account number / IBAN: alphanumeric only, 5–34 characters.
+const ACCOUNT_NUMBER_PATTERN = /^[A-Za-z0-9]{5,34}$/
+
+const normalizeIdentifier = (value: string) => value.trim().replace(/\s+/g, '')
+
+const maskIdentifier = (value: string) => {
+  const normalized = normalizeIdentifier(value)
+  return normalized.length > 4 ? `•••• ${normalized.slice(-4)}` : normalized
+}
+
+function validateTransfer(values: Record<string, string>, available: number) {
+  const errors: Errors = {}
+  const international = values.transferType === 'international'
+
+  // Common field: beneficiary name is required for both transfer types.
+  if (!values.to?.trim()) errors.to = 'Enter the beneficiary’s full name'
+
+  if (international) {
+    // International rule: SWIFT/BIC is required, 8 or 11 alphanumeric
+    // characters, with the first 6 characters as letters.
+    const swift = normalizeIdentifier(values.swiftCode ?? '').toUpperCase()
+    if (!swift) {
+      errors.swiftCode = 'SWIFT / BIC code is required for international transfers'
+    } else if (!SWIFT_BIC_PATTERN.test(swift)) {
+      errors.swiftCode = 'Use 8 or 11 letters and numbers, starting with 6 letters'
+    }
+
+    // Intermediary (correspondent bank) SWIFT/BIC is optional. When provided
+    // it must follow the same 8/11-character format as the main SWIFT code.
+    const intermediary = normalizeIdentifier(values.intermediarySwiftCode ?? '').toUpperCase()
+    if (intermediary && !SWIFT_BIC_PATTERN.test(intermediary)) {
+      errors.intermediarySwiftCode = 'Use 8 or 11 letters and numbers, starting with 6 letters'
+    }
+  } else {
+    // Domestic rule: ABA routing number is required and must be exactly 9 digits.
+    const routing = normalizeIdentifier(values.routingNumber ?? '')
+    if (!routing) {
+      errors.routingNumber = 'Routing (ABA) number is required for domestic transfers'
+    } else if (!ROUTING_NUMBER_PATTERN.test(routing)) {
+      errors.routingNumber = 'Routing number must be exactly 9 digits'
+    }
+  }
+
+  // Common field: account number / IBAN is required and must be alphanumeric
+  // with a reasonable length (5–34 characters).
+  const account = normalizeIdentifier(values.accountNumber ?? '')
+  if (!account) {
+    errors.accountNumber = international ? 'IBAN or account number is required' : 'Account number is required'
+  } else if (!ACCOUNT_NUMBER_PATTERN.test(account)) {
+    errors.accountNumber = 'Use 5–34 letters and numbers'
+  }
+
+  // Common field: amount must be numeric, greater than zero, and within balance.
+  const amountProblem = amountError(values.amount ?? '', available)
+  if (amountProblem) errors.amount = amountProblem
+
+  return errors
 }
 
 function SendModal() {
@@ -116,48 +183,141 @@ function TransferModal() {
       open={modal === 'transfer'}
       onClose={closeModal}
       title="Transfer funds"
-      subtitle="Move money between accounts or institutions."
+      subtitle="Send a domestic ACH transfer or an international SWIFT wire."
       accent="brand"
       icon={<ArrowLeftRight className="size-5" aria-hidden="true" />}
       submitLabel="Start transfer"
-      fields={[
-        { name: 'to', label: 'Destination', placeholder: 'Recipient or account name' },
-        {
-          name: 'method',
-          label: 'Transfer method',
-          type: 'select',
-          options: [
-            { value: 'ACH', label: 'ACH (1–2 business days)' },
-            { value: 'Wire', label: 'Wire transfer (same day)' },
-            { value: 'Internal', label: 'Internal account' },
-          ],
-        },
-        { name: 'amount', label: 'Amount', type: 'number', prefix: '$', placeholder: '0.00', hint: `Available ${money(fiat)}` },
-        { name: 'memo', label: 'Memo (optional)', type: 'textarea', placeholder: 'Reference for this transfer' },
-      ]}
-      initialValues={{ to: '', method: 'ACH', amount: '', memo: '' }}
-      validate={(values) => {
-        const errors: Errors = {}
-        if (!values.to?.trim()) errors.to = 'Enter a destination'
-        const amountProblem = amountError(values.amount ?? '', fiat)
-        if (amountProblem) errors.amount = amountProblem
-        return errors
+      // Conditional fields: changing the transfer type swaps the bank
+      // identifier fields without losing the common beneficiary/amount fields.
+      fields={(values): ModalField[] => {
+        const international = values.transferType === 'international'
+
+        return [
+          {
+            name: 'transferType',
+            label: 'Transfer type',
+            type: 'select',
+            options: [
+              { value: 'domestic', label: 'Domestic — ACH / wire within the U.S.' },
+              { value: 'international', label: 'International — SWIFT wire' },
+            ],
+          },
+          {
+            name: 'to',
+            label: 'Beneficiary name',
+            placeholder: 'Full legal name on the receiving account',
+            autoComplete: 'name',
+          },
+          ...(international
+            ? [
+                {
+                  name: 'swiftCode',
+                  label: 'SWIFT / BIC code',
+                  placeholder: 'DEUTGBKBXXX',
+                  hint: '8 or 11 characters: 6 letters, then letters or digits',
+                  autoComplete: 'off',
+                },
+                {
+                  name: 'intermediarySwiftCode',
+                  label: 'Intermediary SWIFT / BIC (optional)',
+                  placeholder: 'CHASUS33XXX',
+                  hint: 'Correspondent bank, if one routes this wire',
+                  autoComplete: 'off',
+                },
+              ]
+            : [
+                {
+                  name: 'routingNumber',
+                  label: 'Routing (ABA) number',
+                  placeholder: '125000105',
+                  hint: 'Exactly 9 digits',
+                  autoComplete: 'off',
+                },
+              ]),
+          {
+            name: 'accountNumber',
+            label: international ? 'Account number / IBAN' : 'Account number',
+            placeholder: international ? 'DE89370400440532013000' : 'Account number',
+            hint: '5–34 letters and numbers',
+            autoComplete: 'off',
+          },
+          {
+            name: 'amount',
+            label: 'Amount',
+            type: 'number',
+            prefix: '$',
+            placeholder: '0.00',
+            hint: `Available ${money(fiat)}`,
+          },
+          {
+            name: 'memo',
+            label: 'Memo (optional)',
+            type: 'textarea',
+            placeholder: 'Reference for this transfer',
+          },
+        ]
       }}
-      onSubmit={(values) =>
+      initialValues={{
+        transferType: 'domestic',
+        to: '',
+        routingNumber: '',
+        swiftCode: '',
+        intermediarySwiftCode: '',
+        accountNumber: '',
+        amount: '',
+        memo: '',
+      }}
+      validate={(values) => validateTransfer(values, fiat)}
+      onSubmit={(values) => {
+        const international = values.transferType === 'international'
         transfer({
+          transferType: international ? 'international' : 'domestic',
           to: values.to.trim(),
+          routingNumber: international ? undefined : normalizeIdentifier(values.routingNumber ?? ''),
+          swiftCode: international ? normalizeIdentifier(values.swiftCode ?? '').toUpperCase() : undefined,
+          intermediarySwiftCode: international
+            ? normalizeIdentifier(values.intermediarySwiftCode ?? '').toUpperCase() || undefined
+            : undefined,
+          accountNumber: normalizeIdentifier(values.accountNumber ?? ''),
           amount: Number(values.amount),
           memo: values.memo.trim(),
-          method: values.method,
         })
-      }
+      }}
       successTitle="Transfer initiated"
-      successBody={(values) => `${money(Number(values.amount))} is being sent to ${values.to.trim()} via ${values.method}.`}
-      successMeta={(values) => [
-        { label: 'Destination', value: values.to.trim() },
-        { label: 'Method', value: values.method },
-        { label: 'Amount', value: money(Number(values.amount)) },
-      ]}
+      successBody={(values) => {
+        const international = values.transferType === 'international'
+        const intermediary = normalizeIdentifier(values.intermediarySwiftCode ?? '').toUpperCase()
+        const channel = international ? 'international wire' : 'ACH'
+        const bankIdentifier = international
+          ? `SWIFT ${normalizeIdentifier(values.swiftCode ?? '').toUpperCase()}${
+              intermediary ? ` via intermediary SWIFT ${intermediary}` : ''
+            }`
+          : `routing ${normalizeIdentifier(values.routingNumber ?? '')}`
+        const accountLabel = international ? 'IBAN' : 'account'
+        return `${money(Number(values.amount))} is on its way to ${values.to.trim()} via ${channel} (${bankIdentifier}, ${accountLabel} ${maskIdentifier(values.accountNumber ?? '')}).`
+      }}
+      successMeta={(values) => {
+        const international = values.transferType === 'international'
+        const intermediary = normalizeIdentifier(values.intermediarySwiftCode ?? '').toUpperCase()
+        return [
+          { label: 'Beneficiary', value: values.to.trim() },
+          {
+            label: 'Transfer type',
+            value: international ? 'International (SWIFT)' : 'Domestic (ACH)',
+          },
+          international
+            ? { label: 'SWIFT / BIC', value: normalizeIdentifier(values.swiftCode ?? '').toUpperCase() }
+            : { label: 'Routing (ABA)', value: normalizeIdentifier(values.routingNumber ?? '') },
+          ...(international && intermediary
+            ? [{ label: 'Intermediary SWIFT / BIC', value: intermediary }]
+            : []),
+          {
+            label: international ? 'IBAN' : 'Account number',
+            value: maskIdentifier(values.accountNumber ?? ''),
+          },
+          { label: 'Amount', value: money(Number(values.amount)) },
+        ]
+      }}
     />
   )
 }

@@ -445,6 +445,17 @@ export async function depositMember({
   }
 }
 
+export type TransferType = 'domestic' | 'international'
+
+// Bank identifiers collected by the domestic/international transfer form.
+export type MemberTransferDetails = {
+  transferType: TransferType
+  routingNumber?: string
+  swiftCode?: string
+  intermediarySwiftCode?: string
+  accountNumber: string
+}
+
 export type MemberPaymentReceipt = {
   ok: boolean
   balance: number
@@ -457,6 +468,11 @@ export type MemberPaymentReceipt = {
     category: string
     affectsBalance?: boolean
     fundingSource?: string
+    transferType?: TransferType | ''
+    routingNumber?: string
+    swiftCode?: string
+    intermediarySwiftCode?: string
+    accountNumber?: string
   } | null
 }
 
@@ -465,17 +481,19 @@ export async function payMember({
   name,
   category,
   amountUsd,
+  transfer,
 }: {
   email: string
   name: string
   category: string
   amountUsd: number
+  transfer?: MemberTransferDetails
 }): Promise<{ data: MemberPaymentReceipt | null; error: { status: number; message: string } | null }> {
   try {
     const response = await fetch('/api/members/payment', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-      body: JSON.stringify({ email, name, category, amountUsd }),
+      body: JSON.stringify({ email, name, category, amountUsd, ...(transfer ?? {}) }),
     })
     const contentType = response.headers.get('content-type') ?? ''
     const data = contentType.includes('application/json') ? await response.json().catch(() => null) : null

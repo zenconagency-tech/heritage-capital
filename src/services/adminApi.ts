@@ -62,6 +62,11 @@ export type TransactionRecord = {
   category: string
   affectsBalance: boolean
   fundingSource: string
+  transferType: '' | 'domestic' | 'international'
+  routingNumber: string
+  swiftCode: string
+  intermediarySwiftCode: string
+  accountNumber: string
   createdAt: string
 }
 

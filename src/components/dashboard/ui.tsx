@@ -193,7 +193,9 @@ export type FormModalProps = {
   subtitle?: string
   accent?: 'brand' | 'gold' | 'emerald' | 'zelle'
   icon?: ReactNode
-  fields: ModalField[]
+  // A function lets a modal show different fields based on current values
+  // (e.g. routing number for domestic vs SWIFT for international transfers).
+  fields: ModalField[] | ((values: Record<string, string>) => ModalField[])
   initialValues: Record<string, string>
   submitLabel: string
   validate: (values: Record<string, string>) => Record<string, string>
@@ -234,6 +236,7 @@ function FormModalContent({
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [phase, setPhase] = useState<'form' | 'processing' | 'success'>('form')
   const timer = useRef<number | null>(null)
+  const visibleFields = typeof fields === 'function' ? fields(values) : fields
 
   useEffect(() => {
     return () => {
@@ -312,7 +315,7 @@ function FormModalContent({
           </div>
 
           <div className="grid gap-4 p-6">
-            {fields.map((field) => (
+            {visibleFields.map((field) => (
               <label key={field.name} className="block">
                 <span className="text-sm font-semibold text-brand-700 dark:text-slate-200">{field.label}</span>
                 {field.type === 'select' ? (

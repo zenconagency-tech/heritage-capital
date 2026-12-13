@@ -72,7 +72,7 @@ Set as Cloudflare Worker secrets (`wrangler secret put <NAME>`) or Netlify envir
 
 The site ships with an admin panel at `/admin` that lets an admin add, edit, and delete site content, rates, products, and member accounts. It follows the same auth model as the Vault Bank backend: a hard-coded admin credential (set via env) plus a signed, HTTP-only session cookie, with every management route behind a `requireAdmin` gate and Supabase used as the persistence layer.
 
-1. Run `supabase/schema.sql` in your Supabase SQL editor to create the tables.
+1. Run `supabase/schema.sql` in your Supabase SQL editor to create the tables. Existing databases should also run `supabase/transfer-details-migration.sql` to add the bank-transfer identifier columns used by the domestic/international transfer form.
 2. Set the backend secrets above as Cloudflare Worker secrets (or Netlify env vars).
 3. Set `VITE_ENABLE_ADMIN=true` in your build env.
 4. Redeploy and sign in at `/admin`.

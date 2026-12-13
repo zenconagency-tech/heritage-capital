@@ -221,11 +221,23 @@ create table if not exists transactions (
   category text not null default 'General',
   affects_balance boolean not null default true,
   funding_source text not null default '',
+  -- Bank transfer identifiers. Blank for non-transfer entries (send, Zelle,
+  -- bills, crypto, card purchases) and for legacy rows.
+  transfer_type text not null default '',
+  routing_number text not null default '',
+  swift_code text not null default '',
+  intermediary_swift_code text not null default '',
+  account_number text not null default '',
   created_at timestamptz not null default now()
 );
 
 alter table transactions add column if not exists affects_balance boolean not null default true;
 alter table transactions add column if not exists funding_source text not null default '';
+alter table transactions add column if not exists transfer_type text not null default '';
+alter table transactions add column if not exists routing_number text not null default '';
+alter table transactions add column if not exists swift_code text not null default '';
+alter table transactions add column if not exists intermediary_swift_code text not null default '';
+alter table transactions add column if not exists account_number text not null default '';
 
 create index if not exists idx_transactions_member_email on transactions (member_email);
 

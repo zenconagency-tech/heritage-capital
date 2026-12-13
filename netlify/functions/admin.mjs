@@ -328,6 +328,11 @@ function transactionRow(row) {
     category: row.category ?? '',
     affectsBalance: row.affects_balance !== false,
     fundingSource: row.funding_source ?? '',
+    transferType: row.transfer_type ?? '',
+    routingNumber: row.routing_number ?? '',
+    swiftCode: row.swift_code ?? '',
+    intermediarySwiftCode: row.intermediary_swift_code ?? '',
+    accountNumber: row.account_number ?? '',
     createdAt: row.created_at,
   }
 }
@@ -1140,6 +1145,80 @@ async function handleMemberDeposit(body) {
   }
 }
 
+// --- Bank transfer identifier rules (mirror the dashboard form) -------------
+const ROUTING_NUMBER_PATTERN = /^\d{9}$/
+// SWIFT/BIC: 6 letters (bank code) + 2 alphanumeric (country/location)
+// + optional 3 alphanumeric (branch code).
+const SWIFT_BIC_PATTERN = /^[A-Za-z]{6}[A-Za-z0-9]{2}(?:[A-Za-z0-9]{3})?$/
+// Account number / IBAN: alphanumeric only, 5–34 characters.
+const ACCOUNT_NUMBER_PATTERN = /^[A-Za-z0-9]{5,34}$/
+
+// Only trim/normalise here; do not truncate, so over-length identifiers fail
+// the length-checking regexes below instead of being silently shortened.
+const normalizeBankIdentifier = (value) => String(value ?? '').trim().replace(/\s+/g, '')
+
+// The transfer form sends transferType only for bank transfers. When present,
+// enforce the same rules as the client and return the values to persist.
+function parseTransferDetails(body) {
+  const rawType = String(body?.transferType ?? '').trim().toLowerCase()
+  const transferType = rawType === 'international' ? 'international' : rawType === 'domestic' ? 'domestic' : ''
+
+  if (!transferType) {
+    return {
+      details: {
+        transferType: '',
+        routingNumber: '',
+        swiftCode: '',
+        intermediarySwiftCode: '',
+        accountNumber: '',
+      },
+    }
+  }
+
+  const routingNumber = normalizeBankIdentifier(body?.routingNumber)
+  const swiftCode = normalizeBankIdentifier(body?.swiftCode).toUpperCase()
+  const intermediarySwiftCode = normalizeBankIdentifier(body?.intermediarySwiftCode).toUpperCase()
+  const accountNumber = normalizeBankIdentifier(body?.accountNumber)
+
+  if (transferType === 'domestic') {
+    if (!ROUTING_NUMBER_PATTERN.test(routingNumber)) {
+      return { error: 'Routing number must be exactly 9 digits.' }
+    }
+  } else {
+    if (!SWIFT_BIC_PATTERN.test(swiftCode)) {
+      return { error: 'SWIFT/BIC must be 8 or 11 characters and start with 6 letters.' }
+    }
+    // Intermediary SWIFT/BIC is optional, but when supplied it must be valid.
+    if (intermediarySwiftCode && !SWIFT_BIC_PATTERN.test(intermediarySwiftCode)) {
+      return { error: 'Intermediary SWIFT/BIC must be 8 or 11 characters and start with 6 letters.' }
+    }
+  }
+
+  if (!ACCOUNT_NUMBER_PATTERN.test(accountNumber)) {
+    return { error: 'Account number must be 5–34 letters and numbers.' }
+  }
+
+  return {
+    details: {
+      transferType,
+      routingNumber: transferType === 'domestic' ? routingNumber : '',
+      swiftCode: transferType === 'international' ? swiftCode : '',
+      intermediarySwiftCode: transferType === 'international' ? intermediarySwiftCode : '',
+      accountNumber,
+    },
+  }
+}
+
+// True when a write failed because the transfer-details migration has not been
+// applied yet, so callers can retry without the new columns.
+const isMissingTransferSchemaError = (message) => {
+  const text = String(message ?? '')
+  return (
+    /transfer_type|routing_number|swift_code|intermediary_swift_code|account_number/i.test(text) &&
+    /column|does not exist|schema cache/i.test(text)
+  )
+}
+
 // --- Member payment (public write for transfer flows) ------------------------
 // Send/Zelle/Transfer/Pay-bill all debit the balance as a single atomic
 // transaction, mirroring the deposit flow.
@@ -1159,6 +1238,10 @@ async function handleMemberPayment(body) {
   if (!Number.isFinite(amountUsd) || amountUsd <= 0) {
     return { error: json(400, { error: 'Enter an amount greater than zero.' }) }
   }
+
+  const transferResult = parseTransferDetails(body)
+  if (transferResult.error) return { error: json(400, { error: transferResult.error }) }
+  const transferDetails = transferResult.details
 
   const settingsResult = await loadPaymentSettings()
   if (settingsResult.error) {
@@ -1183,21 +1266,42 @@ async function handleMemberPayment(body) {
     return { error: json(400, { error: 'Insufficient account balance for this payment.' }) }
   }
 
-  const { data: transaction, error } = await supabase
+  const basePayload = {
+    member_email: email,
+    name,
+    datetime: new Date().toISOString(),
+    type: 'debit',
+    status: 'successful',
+    amount: roundUsd(amountUsd),
+    category,
+    affects_balance: true,
+    funding_source: 'balance',
+  }
+  const transferPayload = transferDetails.transferType
+    ? {
+        transfer_type: transferDetails.transferType,
+        routing_number: transferDetails.routingNumber,
+        swift_code: transferDetails.swiftCode,
+        intermediary_swift_code: transferDetails.intermediarySwiftCode,
+        account_number: transferDetails.accountNumber,
+      }
+    : {}
+
+  let { data: transaction, error } = await supabase
     .from('transactions')
-    .insert({
-      member_email: email,
-      name,
-      datetime: new Date().toISOString(),
-      type: 'debit',
-      status: 'successful',
-      amount: roundUsd(amountUsd),
-      category,
-      affects_balance: true,
-      funding_source: 'balance',
-    })
+    .insert({ ...basePayload, ...transferPayload })
     .select()
     .maybeSingle()
+
+  // Keep transfers working if the transfer-details migration has not been run.
+  if (error && transferPayload.transfer_type && isMissingTransferSchemaError(error.message)) {
+    ;({ data: transaction, error } = await supabase
+      .from('transactions')
+      .insert(basePayload)
+      .select()
+      .maybeSingle())
+  }
+
   if (error) return { error: json(400, { error: error.message }) }
 
   return {
@@ -1544,6 +1648,11 @@ function transactionPayload(body) {
     category: String(body?.category ?? '').trim() || 'General',
     affects_balance: body?.affectsBalance !== false,
     funding_source: String(body?.fundingSource ?? '').trim(),
+    transfer_type: ['domestic', 'international'].includes(body?.transferType) ? body.transferType : '',
+    routing_number: String(body?.routingNumber ?? '').trim(),
+    swift_code: String(body?.swiftCode ?? '').trim().toUpperCase(),
+    intermediary_swift_code: String(body?.intermediarySwiftCode ?? '').trim().toUpperCase(),
+    account_number: String(body?.accountNumber ?? '').trim(),
   }
 }
 
@@ -1578,6 +1687,9 @@ function cardCreatePayload(body) {
 }
 
 // --- Main handler -----------------------------------------------------------
+// Exported for the backend validation tests.
+export { parseTransferDetails, isMissingTransferSchemaError }
+
 export default async function handler(request) {
   if (request.method === 'OPTIONS') {
     return new Response(null, { status: 204, headers: JSON_HEADERS })

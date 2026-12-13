@@ -25,6 +25,11 @@ type TransactionForm = {
   category: string
   affectsBalance: boolean
   fundingSource: string
+  transferType: '' | 'domestic' | 'international'
+  routingNumber: string
+  swiftCode: string
+  intermediarySwiftCode: string
+  accountNumber: string
 }
 
 function toLocalInput(iso: string): string {
@@ -45,7 +50,33 @@ const emptyForm = (memberEmail = ''): TransactionForm => ({
   category: '',
   affectsBalance: true,
   fundingSource: '',
+  transferType: '',
+  routingNumber: '',
+  swiftCode: '',
+  intermediarySwiftCode: '',
+  accountNumber: '',
 })
+
+const maskAccount = (value: string) => {
+  const normalized = value.replace(/\s+/g, '')
+  return normalized.length > 4 ? `•••• ${normalized.slice(-4)}` : normalized
+}
+
+function transferSummary(transaction: TransactionRecord) {
+  if (transaction.transferType === 'domestic') {
+    return `ACH · Routing ${transaction.routingNumber || '—'} · Acct ${maskAccount(transaction.accountNumber) || '—'}`
+  }
+  if (transaction.transferType === 'international') {
+    return [
+      `SWIFT ${transaction.swiftCode || '—'}`,
+      transaction.intermediarySwiftCode ? `via ${transaction.intermediarySwiftCode}` : '',
+      `IBAN ${maskAccount(transaction.accountNumber) || '—'}`,
+    ]
+      .filter(Boolean)
+      .join(' · ')
+  }
+  return ''
+}
 
 const typeStyle = (type: TransactionRecord['type']) =>
   type === 'credit'
@@ -162,6 +193,11 @@ export function AdminTransactions() {
         category: transaction.category,
         affectsBalance: transaction.affectsBalance !== false,
         fundingSource: transaction.fundingSource ?? '',
+        transferType: transaction.transferType ?? '',
+        routingNumber: transaction.routingNumber ?? '',
+        swiftCode: transaction.swiftCode ?? '',
+        intermediarySwiftCode: transaction.intermediarySwiftCode ?? '',
+        accountNumber: transaction.accountNumber ?? '',
       })
     } else {
       setForm(emptyForm(members[0]?.email ?? ''))
@@ -185,6 +221,11 @@ export function AdminTransactions() {
       category: form.category.trim(),
       affectsBalance: form.affectsBalance,
       fundingSource: form.fundingSource.trim(),
+      transferType: form.transferType,
+      routingNumber: form.routingNumber.trim(),
+      swiftCode: form.swiftCode.trim(),
+      intermediarySwiftCode: form.intermediarySwiftCode.trim(),
+      accountNumber: form.accountNumber.trim(),
     }
     const result = form.id
       ? await updateTransaction(form.id, payload)
@@ -328,6 +369,9 @@ export function AdminTransactions() {
                   <td className="px-6 py-4">
                     <span className="block font-medium text-brand-950">{transaction.name}</span>
                     <span className="block text-xs text-brand-500">{transaction.category || 'General'}</span>
+                    {transferSummary(transaction) ? (
+                      <span className="mt-0.5 block text-[11px] text-brand-400">{transferSummary(transaction)}</span>
+                    ) : null}
                   </td>
                   <td className="px-6 py-4 text-brand-600">
                     {new Date(transaction.dateTime).toLocaleString()}
@@ -486,6 +530,67 @@ export function AdminTransactions() {
                   </span>
                 </span>
               </label>
+            </div>
+            <div className="rounded-2xl border border-brand-100 p-4">
+              <p className="text-sm font-semibold text-brand-950">Bank transfer details (optional)</p>
+              <p className="mt-0.5 text-xs text-brand-500">
+                Identifiers captured by the member transfer form. Shown in the member's history.
+              </p>
+              <div className="mt-4 grid gap-4">
+                <Field label="Transfer type">
+                  <select
+                    className="input-field"
+                    value={form.transferType}
+                    onChange={(e) =>
+                      setForm({ ...form, transferType: e.target.value as TransactionForm['transferType'] })
+                    }
+                  >
+                    <option value="">Not a bank transfer</option>
+                    <option value="domestic">Domestic (ACH)</option>
+                    <option value="international">International (SWIFT)</option>
+                  </select>
+                </Field>
+                {form.transferType === 'domestic' && (
+                  <Field label="Routing (ABA) number" hint="Exactly 9 digits">
+                    <input
+                      className="input-field"
+                      value={form.routingNumber}
+                      placeholder="125000105"
+                      onChange={(e) => setForm({ ...form, routingNumber: e.target.value })}
+                    />
+                  </Field>
+                )}
+                {form.transferType === 'international' && (
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <Field label="SWIFT / BIC">
+                      <input
+                        className="input-field"
+                        value={form.swiftCode}
+                        placeholder="DEUTGBKBXXX"
+                        onChange={(e) => setForm({ ...form, swiftCode: e.target.value })}
+                      />
+                    </Field>
+                    <Field label="Intermediary SWIFT / BIC" hint="Optional correspondent bank">
+                      <input
+                        className="input-field"
+                        value={form.intermediarySwiftCode}
+                        placeholder="CHASUS33XXX"
+                        onChange={(e) => setForm({ ...form, intermediarySwiftCode: e.target.value })}
+                      />
+                    </Field>
+                  </div>
+                )}
+                {form.transferType && (
+                  <Field label={form.transferType === 'international' ? 'Account number / IBAN' : 'Account number'}>
+                    <input
+                      className="input-field"
+                      value={form.accountNumber}
+                      placeholder={form.transferType === 'international' ? 'DE89370400440532013000' : 'Account number'}
+                      onChange={(e) => setForm({ ...form, accountNumber: e.target.value })}
+                    />
+                  </Field>
+                )}
+              </div>
             </div>
             <AdminButton onClick={() => void save()} disabled={saving}>
               {saving ? 'Saving…' : 'Save transaction'}
