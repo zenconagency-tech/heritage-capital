@@ -13,7 +13,9 @@ export function AdminAuthProvider({ children }: { children: ReactNode }) {
     let active = true
     fetchAdminSession().then(({ data }) => {
       if (!active) return
-      setSession(data && data.isAdmin ? data : null)
+      // Keep a session created by signIn if the initial session check resolves
+      // after the user has already logged in.
+      setSession((current) => current ?? (data && data.isAdmin ? data : null))
       setLoading(false)
     })
     return () => {
