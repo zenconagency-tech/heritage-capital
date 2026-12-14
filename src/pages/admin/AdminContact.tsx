@@ -38,7 +38,7 @@ function ContactForm({ initial, onSaved }: { initial: ContactInfo; onSaved: () =
   }
 
   return (
-    <div className="surface-card mt-8 p-8">
+    <div className="surface-card mt-8 p-5 sm:p-8">
       <div className="grid gap-6 sm:grid-cols-2">
         <Field label="Phone (display)">
           <input className="input-field" value={form.phone} onChange={(e) => set('phone', e.target.value)} />
@@ -83,7 +83,7 @@ export function AdminContact() {
     <div>
       <div>
         <p className="eyebrow">Site content</p>
-        <h1 className="mt-2 text-3xl font-semibold text-brand-950">Contact details</h1>
+        <h1 className="mt-2 text-2xl font-semibold text-brand-950 sm:text-3xl">Contact details</h1>
         <p className="mt-2 max-w-2xl text-sm leading-7 text-brand-600">
           Shown in the header, footer, contact page, and homepage.
         </p>

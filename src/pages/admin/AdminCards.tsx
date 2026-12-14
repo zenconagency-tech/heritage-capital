@@ -177,7 +177,7 @@ export function AdminCards() {
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <p className="eyebrow">Cards</p>
-          <h1 className="mt-2 text-3xl font-semibold text-brand-950">Card management</h1>
+          <h1 className="mt-2 text-2xl font-semibold text-brand-950 sm:text-3xl">Card management</h1>
           <p className="mt-2 max-w-2xl text-sm leading-7 text-brand-600">
             Set the member card price, review issued cards, and edit or remove any card across all accounts.
           </p>
@@ -194,7 +194,7 @@ export function AdminCards() {
         </div>
       )}
 
-      <div className="surface-card mt-6 p-6">
+      <div className="surface-card mt-6 p-5 sm:p-6">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           <div>
             <p className="eyebrow">Card pricing</p>
@@ -263,11 +263,11 @@ export function AdminCards() {
         )}
       </div>
 
-      <div className="surface-card mt-6 overflow-hidden">
+      <div className="surface-card mt-6 overflow-x-auto">
         {loading ? (
           <p className="px-6 py-8 text-sm font-semibold text-brand-600">Loading…</p>
         ) : (
-          <table className="w-full min-w-[1040px] text-left text-sm">
+          <table className="w-full min-w-[1040px] text-left text-sm admin-table">
             <thead className="bg-brand-50 text-xs font-semibold uppercase tracking-[0.14em] text-brand-600">
               <tr>
                 <Th>Member</Th>
@@ -283,15 +283,15 @@ export function AdminCards() {
             <tbody className="divide-y divide-brand-100">
               {cards.map((card) => (
                 <tr key={card.id}>
-                  <td className="px-6 py-4 font-semibold text-brand-950">{card.memberEmail}</td>
-                  <td className="px-6 py-4 text-brand-700">{card.label}</td>
-                  <td className="px-6 py-4 text-brand-700">{card.holder || '—'}</td>
-                  <td className="px-6 py-4 font-mono text-xs text-brand-700">
+                  <td className="px-6 py-4 font-semibold text-brand-950" data-label="Member">{card.memberEmail}</td>
+                  <td className="px-6 py-4 text-brand-700" data-label="Card">{card.label}</td>
+                  <td className="px-6 py-4 text-brand-700" data-label="Holder">{card.holder || '—'}</td>
+                  <td className="px-6 py-4 font-mono text-xs text-brand-700" data-label="Number">
                     •••• •••• •••• {card.number.slice(-4)}
                   </td>
-                  <td className="px-6 py-4 text-brand-700">{card.expiry}</td>
-                  <td className="px-6 py-4 text-brand-700">{card.network}</td>
-                  <td className="px-6 py-4">
+                  <td className="px-6 py-4 text-brand-700" data-label="Expiry">{card.expiry}</td>
+                  <td className="px-6 py-4 text-brand-700" data-label="Network">{card.network}</td>
+                  <td className="px-6 py-4" data-label="Status">
                     <span
                       className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ${
                         card.frozen ? 'bg-red-50 text-red-700' : 'bg-brand-50 text-brand-700'
@@ -300,7 +300,7 @@ export function AdminCards() {
                       {card.frozen ? 'Frozen' : 'Active'}
                     </span>
                   </td>
-                  <td className="px-6 py-4">
+                  <td className="px-6 py-4" data-label="Actions">
                     <div className="flex gap-2">
                       <AdminButton variant="ghost" onClick={() => openEditor(card)}>
                         <Pencil className="size-4" aria-hidden="true" />
@@ -316,7 +316,7 @@ export function AdminCards() {
               ))}
               {cards.length === 0 && (
                 <tr>
-                  <td colSpan={8} className="px-6 py-8 text-center text-brand-500">
+                  <td colSpan={8} className="px-6 py-8 text-center text-brand-500" data-label="">
                     No cards have been issued yet.
                   </td>
                 </tr>

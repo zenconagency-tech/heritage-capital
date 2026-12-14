@@ -252,7 +252,7 @@ export function AdminInvestments() {
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <p className="eyebrow">Wallets</p>
-          <h1 className="mt-2 text-3xl font-semibold text-brand-950">Crypto wallets</h1>
+          <h1 className="mt-2 text-2xl font-semibold text-brand-950 sm:text-3xl">Crypto wallets</h1>
           <p className="mt-2 max-w-2xl text-sm leading-7 text-brand-600">
             Add, edit, or remove the crypto assets attached to each member wallet. Values update the
             member dashboard immediately.
@@ -270,7 +270,7 @@ export function AdminInvestments() {
         </div>
       )}
 
-      <div className="surface-card mt-6 p-6">
+      <div className="surface-card mt-6 p-5 sm:p-6">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           <div>
             <p className="eyebrow">Crypto controls</p>
@@ -429,11 +429,11 @@ export function AdminInvestments() {
         )}
       </div>
 
-      <div className="surface-card mt-6 overflow-hidden">
+      <div className="surface-card mt-6 overflow-x-auto">
         {loading ? (
           <p className="px-6 py-8 text-sm font-semibold text-brand-600">Loading…</p>
         ) : (
-          <table className="w-full min-w-[1120px] text-left text-sm">
+          <table className="w-full min-w-[1120px] text-left text-sm admin-table">
             <thead className="bg-brand-50 text-xs font-semibold uppercase tracking-[0.14em] text-brand-600">
               <tr>
                 <Th>Member</Th>
@@ -450,23 +450,23 @@ export function AdminInvestments() {
             <tbody className="divide-y divide-brand-100">
               {investments.map((investment) => (
                 <tr key={investment.id}>
-                  <td className="px-6 py-4 font-semibold text-brand-950">{investment.memberEmail}</td>
-                  <td className="px-6 py-4 text-brand-700">{investment.symbol}</td>
-                  <td className="px-6 py-4 text-brand-700">{investment.name || '—'}</td>
-                  <td className="px-6 py-4 text-brand-700">{investment.network || '—'}</td>
-                  <td className="max-w-[200px] truncate px-6 py-4 font-mono text-xs text-brand-700">
+                  <td className="px-6 py-4 font-semibold text-brand-950" data-label="Member">{investment.memberEmail}</td>
+                  <td className="px-6 py-4 text-brand-700" data-label="Asset">{investment.symbol}</td>
+                  <td className="px-6 py-4 text-brand-700" data-label="Name">{investment.name || '—'}</td>
+                  <td className="px-6 py-4 text-brand-700" data-label="Network">{investment.network || '—'}</td>
+                  <td className="max-w-[200px] truncate px-6 py-4 font-mono text-xs text-brand-700" data-label="Receive address">
                     {investment.receiveAddress || '—'}
                   </td>
-                  <td className="px-6 py-4 text-brand-700">{investment.units}</td>
-                  <td className="px-6 py-4 text-brand-700">{formatUsd(investment.valueUsd)}</td>
-                  <td className="px-6 py-4 text-brand-700">
+                  <td className="px-6 py-4 text-brand-700" data-label="Units">{investment.units}</td>
+                  <td className="px-6 py-4 text-brand-700" data-label="Value">{formatUsd(investment.valueUsd)}</td>
+                  <td className="px-6 py-4 text-brand-700" data-label="Price">
                     {investment.priceUsd > 0 ? (
                       formatUsd(investment.priceUsd)
                     ) : (
                       <span className="font-semibold text-amber-600">Not set</span>
                     )}
                   </td>
-                  <td className="px-6 py-4">
+                  <td className="px-6 py-4" data-label="Actions">
                     <div className="flex gap-2">
                       <AdminButton variant="ghost" onClick={() => openEditor(investment)}>
                         <Pencil className="size-4" aria-hidden="true" />
@@ -482,7 +482,7 @@ export function AdminInvestments() {
               ))}
               {investments.length === 0 && (
                 <tr>
-                  <td colSpan={9} className="px-6 py-8 text-center text-brand-500">
+                  <td colSpan={9} className="px-6 py-8 text-center text-brand-500" data-label="">
                     No crypto assets yet.
                   </td>
                 </tr>
@@ -509,7 +509,7 @@ export function AdminInvestments() {
                 ))}
               </datalist>
             </Field>
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid gap-4 sm:grid-cols-2">
               <Field label="Asset symbol">
                 <input
                   className="input-field"
@@ -533,7 +533,7 @@ export function AdminInvestments() {
                 />
               </Field>
             </div>
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid gap-4 sm:grid-cols-2">
               <Field label="Network" hint="Members see this beside the receive address.">
                 <input
                   className="input-field"

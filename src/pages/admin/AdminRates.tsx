@@ -100,10 +100,10 @@ export function AdminRates() {
 
   return (
     <div>
-      <div className="flex items-end justify-between">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <p className="eyebrow">Rates</p>
-          <h1 className="mt-2 text-3xl font-semibold text-brand-950">Rates &amp; rate table</h1>
+          <h1 className="mt-2 text-2xl font-semibold text-brand-950 sm:text-3xl">Rates &amp; rate table</h1>
         </div>
       </div>
 
@@ -114,15 +114,15 @@ export function AdminRates() {
       )}
 
       <section className="mt-8">
-        <div className="flex items-center justify-between">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <h2 className="text-xl font-semibold text-brand-950">Featured rate cards</h2>
           <AdminButton onClick={() => setRateForm({ ...emptyRate, id: '' } as RateRecord)}>
             <Plus className="size-4" aria-hidden="true" />
             Add rate
           </AdminButton>
         </div>
-        <div className="surface-card mt-4 overflow-hidden">
-          <table className="w-full min-w-[640px] text-left text-sm">
+        <div className="surface-card mt-4 overflow-x-auto">
+          <table className="w-full min-w-[640px] text-left text-sm admin-table">
             <thead className="bg-brand-50 text-xs font-semibold uppercase tracking-[0.14em] text-brand-600">
               <tr>
                 <Th>Product</Th>
@@ -135,11 +135,11 @@ export function AdminRates() {
             <tbody className="divide-y divide-brand-100">
               {rates.map((rate) => (
                 <tr key={rate.id}>
-                  <td className="px-6 py-4 font-semibold text-brand-950">{rate.product}</td>
-                  <td className="px-6 py-4 text-brand-700">{rate.rate}</td>
-                  <td className="px-6 py-4 text-brand-600">{rate.type}</td>
-                  <td className="px-6 py-4 text-brand-600">{rate.featured ? 'Yes' : 'No'}</td>
-                  <td className="px-6 py-4">
+                  <td className="px-6 py-4 font-semibold text-brand-950" data-label="Product">{rate.product}</td>
+                  <td className="px-6 py-4 text-brand-700" data-label="Rate">{rate.rate}</td>
+                  <td className="px-6 py-4 text-brand-600" data-label="Type">{rate.type}</td>
+                  <td className="px-6 py-4 text-brand-600" data-label="Featured">{rate.featured ? 'Yes' : 'No'}</td>
+                  <td className="px-6 py-4" data-label="Actions">
                     <div className="flex gap-2">
                       <AdminButton variant="ghost" onClick={() => setRateForm(rate)}>
                         <Pencil className="size-4" aria-hidden="true" />
@@ -155,7 +155,7 @@ export function AdminRates() {
               ))}
               {rates.length === 0 && (
                 <tr>
-                  <td colSpan={5} className="px-6 py-8 text-center text-brand-500">
+                  <td colSpan={5} className="px-6 py-8 text-center text-brand-500" data-label="">
                     No rate cards yet.
                   </td>
                 </tr>
@@ -165,16 +165,16 @@ export function AdminRates() {
         </div>
       </section>
 
-      <section className="mt-12">
-        <div className="flex items-center justify-between">
+      <section className="mt-10 sm:mt-12">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <h2 className="text-xl font-semibold text-brand-950">Rate table</h2>
           <AdminButton onClick={() => setRowForm({ ...emptyRow, id: '' } as RateRowRecord)}>
             <Plus className="size-4" aria-hidden="true" />
             Add row
           </AdminButton>
         </div>
-        <div className="surface-card mt-4 overflow-hidden">
-          <table className="w-full min-w-[640px] text-left text-sm">
+        <div className="surface-card mt-4 overflow-x-auto">
+          <table className="w-full min-w-[640px] text-left text-sm admin-table">
             <thead className="bg-brand-50 text-xs font-semibold uppercase tracking-[0.14em] text-brand-600">
               <tr>
                 <Th>Product</Th>
@@ -187,11 +187,11 @@ export function AdminRates() {
             <tbody className="divide-y divide-brand-100">
               {rows.map((row) => (
                 <tr key={row.id}>
-                  <td className="px-6 py-4 font-semibold text-brand-950">{row.product}</td>
-                  <td className="px-6 py-4 text-brand-700">{row.rate}</td>
-                  <td className="px-6 py-4 text-brand-600">{row.type}</td>
-                  <td className="px-6 py-4 text-brand-600">{row.term}</td>
-                  <td className="px-6 py-4">
+                  <td className="px-6 py-4 font-semibold text-brand-950" data-label="Product">{row.product}</td>
+                  <td className="px-6 py-4 text-brand-700" data-label="Rate">{row.rate}</td>
+                  <td className="px-6 py-4 text-brand-600" data-label="Type">{row.type}</td>
+                  <td className="px-6 py-4 text-brand-600" data-label="Term">{row.term}</td>
+                  <td className="px-6 py-4" data-label="Actions">
                     <div className="flex gap-2">
                       <AdminButton variant="ghost" onClick={() => setRowForm(row)}>
                         <Pencil className="size-4" aria-hidden="true" />
@@ -207,7 +207,7 @@ export function AdminRates() {
               ))}
               {rows.length === 0 && (
                 <tr>
-                  <td colSpan={5} className="px-6 py-8 text-center text-brand-500">
+                  <td colSpan={5} className="px-6 py-8 text-center text-brand-500" data-label="">
                     No rate rows yet.
                   </td>
                 </tr>
@@ -223,7 +223,7 @@ export function AdminRates() {
             <Field label="Product name">
               <input className="input-field" value={rateForm.product} onChange={(e) => setRateForm({ ...rateForm, product: e.target.value })} />
             </Field>
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid gap-4 sm:grid-cols-2">
               <Field label="Rate">
                 <input className="input-field" value={rateForm.rate} onChange={(e) => setRateForm({ ...rateForm, rate: e.target.value })} />
               </Field>
@@ -231,7 +231,7 @@ export function AdminRates() {
                 <input className="input-field" value={rateForm.label} onChange={(e) => setRateForm({ ...rateForm, label: e.target.value })} />
               </Field>
             </div>
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid gap-4 sm:grid-cols-2">
               <Field label="Type">
                 <input className="input-field" value={rateForm.type} onChange={(e) => setRateForm({ ...rateForm, type: e.target.value })} />
               </Field>
@@ -261,7 +261,7 @@ export function AdminRates() {
             <Field label="Product name">
               <input className="input-field" value={rowForm.product} onChange={(e) => setRowForm({ ...rowForm, product: e.target.value })} />
             </Field>
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid gap-4 sm:grid-cols-2">
               <Field label="Rate">
                 <input className="input-field" value={rowForm.rate} onChange={(e) => setRowForm({ ...rowForm, rate: e.target.value })} />
               </Field>

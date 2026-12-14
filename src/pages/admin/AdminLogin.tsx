@@ -36,9 +36,9 @@ export function AdminLogin() {
       <div className="container-page flex h-16 items-center">
         <Logo light />
       </div>
-      <div className="container-page flex flex-1 items-center justify-center py-16">
+      <div className="container-page flex flex-1 items-center justify-center py-10 sm:py-16">
         <div className="w-full max-w-md">
-          <div className="rounded-3xl bg-white p-8 shadow-soft sm:p-10">
+          <div className="rounded-3xl bg-white p-6 shadow-soft sm:p-10">
             <span className="grid size-12 place-items-center rounded-2xl bg-brand-50 text-brand-700">
               <LockKeyhole className="size-6" aria-hidden="true" />
             </span>
@@ -68,6 +68,7 @@ export function AdminLogin() {
                   type="email"
                   required
                   autoComplete="username"
+                  autoFocus
                   className="input-field"
                 />
               </div>

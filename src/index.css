@@ -165,3 +165,79 @@
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Admin tables collapse into labelled cards on phones so nothing is clipped
+   and admins can read/edit every field without horizontal scrolling. */
+@media (max-width: 767px) {
+  .input-field {
+    font-size: 16px;
+  }
+
+  .admin-table {
+    display: block;
+    width: 100%;
+    min-width: 0;
+  }
+
+  .admin-table thead {
+    display: none;
+  }
+
+  .admin-table tbody {
+    display: block;
+    padding: 0.5rem;
+  }
+
+  .admin-table tbody tr {
+    display: block;
+    margin-bottom: 0.75rem;
+    padding: 0.35rem 0;
+    border: 1px solid var(--color-brand-100);
+    border-radius: 1rem;
+    background: #fff;
+  }
+
+  .admin-table tbody tr:last-child {
+    margin-bottom: 0;
+  }
+
+  .admin-table tbody td {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 0.55rem 1rem;
+    border: 0;
+    text-align: right;
+  }
+
+  .admin-table tbody td::before {
+    content: attr(data-label);
+    flex: 0 0 38%;
+    padding-top: 0.1rem;
+    text-align: left;
+    font-size: 0.6875rem;
+    font-weight: 600;
+    line-height: 1.5;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--color-brand-500);
+  }
+
+  .admin-table tbody td[data-label=""] {
+    display: block;
+    padding: 1.25rem 1rem;
+    text-align: center;
+  }
+
+  .admin-table tbody td[data-label=""]::before {
+    display: none;
+  }
+
+  .admin-table tbody td > div {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    text-align: right;
+  }
+}
+

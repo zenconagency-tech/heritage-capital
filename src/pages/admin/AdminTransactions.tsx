@@ -255,7 +255,7 @@ export function AdminTransactions() {
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <p className="eyebrow">Transactions</p>
-          <h1 className="mt-2 text-3xl font-semibold text-brand-950">Transaction history</h1>
+          <h1 className="mt-2 text-2xl font-semibold text-brand-950 sm:text-3xl">Transaction history</h1>
           <p className="mt-2 max-w-2xl text-sm leading-7 text-brand-600">
             Add, edit, or remove entries in each member's transaction history.
           </p>
@@ -272,7 +272,7 @@ export function AdminTransactions() {
         </div>
       )}
 
-      <div className="surface-card mt-6 p-6">
+      <div className="surface-card mt-6 p-5 sm:p-6">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           <div>
             <p className="eyebrow">Deposits</p>
@@ -311,7 +311,7 @@ export function AdminTransactions() {
         )}
       </div>
 
-      <div className="surface-card mt-6 p-6">
+      <div className="surface-card mt-6 p-5 sm:p-6">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           <div>
             <p className="eyebrow">Payments</p>
@@ -350,11 +350,11 @@ export function AdminTransactions() {
         )}
       </div>
 
-      <div className="surface-card mt-6 overflow-hidden">
+      <div className="surface-card mt-6 overflow-x-auto">
         {loading ? (
           <p className="px-6 py-8 text-sm font-semibold text-brand-600">Loading…</p>
         ) : (
-          <table className="w-full min-w-[980px] text-left text-sm">
+          <table className="w-full min-w-[980px] text-left text-sm admin-table">
             <thead className="bg-brand-50 text-xs font-semibold uppercase tracking-[0.14em] text-brand-600">
               <tr>
                 <Th>Member</Th>
@@ -370,28 +370,28 @@ export function AdminTransactions() {
             <tbody className="divide-y divide-brand-100">
               {transactions.map((transaction) => (
                 <tr key={transaction.id}>
-                  <td className="px-6 py-4 font-semibold text-brand-950">{transaction.memberEmail}</td>
-                  <td className="px-6 py-4">
+                  <td className="px-6 py-4 font-semibold text-brand-950" data-label="Member">{transaction.memberEmail}</td>
+                  <td className="px-6 py-4" data-label="Description">
                     <span className="block font-medium text-brand-950">{transaction.name}</span>
                     <span className="block text-xs text-brand-500">{transaction.category || 'General'}</span>
                     {transferSummary(transaction) ? (
                       <span className="mt-0.5 block text-[11px] text-brand-400">{transferSummary(transaction)}</span>
                     ) : null}
                   </td>
-                  <td className="px-6 py-4 text-brand-600">
+                  <td className="px-6 py-4 text-brand-600" data-label="Date">
                     {new Date(transaction.dateTime).toLocaleString()}
                   </td>
-                  <td className="px-6 py-4">
+                  <td className="px-6 py-4" data-label="Type">
                     <span className={`rounded-full px-3 py-1 text-xs font-semibold ${typeStyle(transaction.type)}`}>
                       {transaction.type === 'credit' ? 'Credit' : 'Debit'}
                     </span>
                   </td>
-                  <td className="px-6 py-4">
+                  <td className="px-6 py-4" data-label="Status">
                     <span className={`rounded-full px-3 py-1 text-xs font-semibold capitalize ${statusStyle(transaction.status)}`}>
                       {transaction.status}
                     </span>
                   </td>
-                  <td className="px-6 py-4 font-semibold text-brand-950">
+                  <td className="px-6 py-4 font-semibold text-brand-950" data-label="Amount">
                     {formatUsd(transaction.amount)}
                     {transaction.fundingSource ? (
                       <span className="mt-0.5 block text-[11px] font-normal capitalize text-brand-400">
@@ -399,7 +399,7 @@ export function AdminTransactions() {
                       </span>
                     ) : null}
                   </td>
-                  <td className="px-6 py-4">
+                  <td className="px-6 py-4" data-label="Balance impact">
                     <span
                       className={`rounded-full px-3 py-1 text-xs font-semibold ${
                         transaction.affectsBalance === false
@@ -410,7 +410,7 @@ export function AdminTransactions() {
                       {transaction.affectsBalance === false ? 'No' : 'Yes'}
                     </span>
                   </td>
-                  <td className="px-6 py-4">
+                  <td className="px-6 py-4" data-label="Actions">
                     <div className="flex gap-2">
                       <AdminButton variant="ghost" onClick={() => openEditor(transaction)}>
                         <Pencil className="size-4" aria-hidden="true" />
@@ -426,7 +426,7 @@ export function AdminTransactions() {
               ))}
               {transactions.length === 0 && (
                 <tr>
-                  <td colSpan={8} className="px-6 py-8 text-center text-brand-500">
+                  <td colSpan={8} className="px-6 py-8 text-center text-brand-500" data-label="">
                     No transactions yet.
                   </td>
                 </tr>
@@ -461,7 +461,7 @@ export function AdminTransactions() {
                 onChange={(e) => setForm({ ...form, name: e.target.value })}
               />
             </Field>
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid gap-4 sm:grid-cols-2">
               <Field label="Date & time">
                 <input
                   className="input-field"
@@ -479,7 +479,7 @@ export function AdminTransactions() {
                 />
               </Field>
             </div>
-            <div className="grid grid-cols-3 gap-4">
+            <div className="grid gap-4 sm:grid-cols-3">
               <Field label="Type">
                 <select
                   className="input-field"

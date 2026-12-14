@@ -24,7 +24,11 @@ export function AdminAuthProvider({ children }: { children: ReactNode }) {
   const signIn = useCallback(async (email: string, password: string) => {
     const { data, error } = await adminLogin(email, password)
     if (error) return { ok: false, error: error.message }
-    setSession(data && data.isAdmin ? data : null)
+    // A successful login response means the session cookie is set. Use the
+    // returned email (or the submitted one) so the dashboard renders right
+    // away instead of waiting for a page refresh to re-fetch the session.
+    setSession({ email: data?.email ?? email, isAdmin: true })
+    setLoading(false)
     return { ok: true }
   }, [])
 

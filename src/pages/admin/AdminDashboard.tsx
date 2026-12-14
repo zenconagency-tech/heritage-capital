@@ -18,9 +18,9 @@ export function AdminDashboard() {
 
   return (
     <div>
-      <div className="surface-card p-8">
+      <div className="surface-card p-6 sm:p-8">
         <p className="eyebrow">Admin dashboard</p>
-        <h1 className="mt-2 text-3xl font-semibold text-brand-950">
+        <h1 className="mt-2 text-2xl font-semibold break-words text-brand-950 sm:text-3xl">
           Welcome back{session?.email ? `, ${session.email}` : ''}.
         </h1>
         <p className="mt-2 max-w-2xl text-sm leading-7 text-brand-600">
@@ -32,12 +32,12 @@ export function AdminDashboard() {
         </p>
       </div>
 
-      <div className="mt-8 grid gap-5 sm:grid-cols-2">
+      <div className="mt-8 grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
         {sections.map(({ to, title, description, icon: Icon }) => (
           <Link
             key={to}
             to={to}
-            className="surface-card group p-7 transition-all hover:-translate-y-1 hover:border-brand-300"
+            className="surface-card group p-5 transition-all hover:-translate-y-1 hover:border-brand-300 sm:p-7"
           >
             <span className="grid size-12 place-items-center rounded-2xl bg-brand-50 text-brand-700">
               <Icon className="size-6" aria-hidden="true" />

@@ -1531,7 +1531,7 @@ async function adminLogin(request, env, body) {
   }
 
   const token = await encodeToken({ email, exp: Date.now() + SESSION_MAX_AGE * 1000 }, env.SESSION_SECRET)
-  return json(200, { email }, { 'Set-Cookie': sessionCookie(token, request) })
+  return json(200, { email, isAdmin: true }, { 'Set-Cookie': sessionCookie(token, request) })
 }
 
 // --- Admin CRUD -------------------------------------------------------------

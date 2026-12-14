@@ -25,7 +25,7 @@ export function AdminButton({
       type={type}
       onClick={onClick}
       disabled={disabled}
-      className={`inline-flex items-center justify-center gap-2 rounded-full px-4 py-2 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${styles[variant]}`}
+      className={`inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-full px-4 py-2 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${styles[variant]}`}
     >
       {children}
     </button>
@@ -55,9 +55,9 @@ export function Modal({
 }) {
   if (!open) return null
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-brand-950/50 p-4 sm:p-8">
-      <div className="mt-8 w-full max-w-xl rounded-3xl bg-white p-6 shadow-soft sm:p-8">
-        <div className="flex items-center justify-between">
+    <div className="fixed inset-0 z-50 flex items-end justify-center overflow-y-auto bg-brand-950/50 sm:items-start sm:p-8">
+      <div className="max-h-[92vh] w-full max-w-xl overflow-y-auto rounded-t-3xl bg-white p-5 shadow-soft sm:mt-8 sm:max-h-none sm:rounded-3xl sm:p-8">
+        <div className="flex items-center justify-between gap-4">
           <h2 className="text-xl font-semibold text-brand-950">{title}</h2>
           <button
             type="button"
@@ -89,7 +89,7 @@ export function SectionCard({ children }: { children: ReactNode }) {
 
 export function Th({ children }: { children?: ReactNode }) {
   return (
-    <th scope="col" className="px-6 py-4 text-left">
+    <th scope="col" className="px-4 py-4 text-left sm:px-6">
       {children}
     </th>
   )

@@ -94,7 +94,7 @@ export function AdminProducts() {
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <p className="eyebrow">Products</p>
-          <h1 className="mt-2 text-3xl font-semibold text-brand-950">Products &amp; services</h1>
+          <h1 className="mt-2 text-2xl font-semibold text-brand-950 sm:text-3xl">Products &amp; services</h1>
         </div>
         <AdminButton onClick={() => openEditor(emptyProduct(kind))}>
           <Plus className="size-4" aria-hidden="true" />
@@ -125,11 +125,11 @@ export function AdminProducts() {
         </div>
       )}
 
-      <div className="surface-card mt-6 overflow-hidden">
+      <div className="surface-card mt-6 overflow-x-auto">
         {loading ? (
           <p className="px-6 py-8 text-sm font-semibold text-brand-600">Loading…</p>
         ) : (
-          <table className="w-full min-w-[640px] text-left text-sm">
+          <table className="w-full min-w-[640px] text-left text-sm admin-table">
             <thead className="bg-brand-50 text-xs font-semibold uppercase tracking-[0.14em] text-brand-600">
               <tr>
                 <Th>Title</Th>
@@ -141,13 +141,13 @@ export function AdminProducts() {
             <tbody className="divide-y divide-brand-100">
               {visible.map((product) => (
                 <tr key={product.id}>
-                  <td className="px-6 py-4">
+                  <td className="px-6 py-4" data-label="Title">
                     <span className="block font-semibold text-brand-950">{product.title}</span>
                     <span className="block text-xs text-brand-500">{product.description}</span>
                   </td>
-                  <td className="px-6 py-4 text-brand-600">{product.icon}</td>
-                  <td className="px-6 py-4 text-brand-600">{product.to}</td>
-                  <td className="px-6 py-4">
+                  <td className="px-6 py-4 text-brand-600" data-label="Icon">{product.icon}</td>
+                  <td className="px-6 py-4 text-brand-600" data-label="Link">{product.to}</td>
+                  <td className="px-6 py-4" data-label="Actions">
                     <div className="flex gap-2">
                       <AdminButton variant="ghost" onClick={() => openEditor(product)}>
                         <Pencil className="size-4" aria-hidden="true" />
@@ -163,7 +163,7 @@ export function AdminProducts() {
               ))}
               {visible.length === 0 && (
                 <tr>
-                  <td colSpan={4} className="px-6 py-8 text-center text-brand-500">
+                  <td colSpan={4} className="px-6 py-8 text-center text-brand-500" data-label="">
                     No {kind} items yet.
                   </td>
                 </tr>
@@ -187,7 +187,7 @@ export function AdminProducts() {
                 onChange={(e) => setForm({ ...form, description: e.target.value })}
               />
             </Field>
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid gap-4 sm:grid-cols-2">
               <Field label="Icon">
                 <select className="input-field" value={form.icon} onChange={(e) => setForm({ ...form, icon: e.target.value })}>
                   {iconOptions.map((option) => (

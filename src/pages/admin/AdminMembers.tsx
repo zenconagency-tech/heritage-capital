@@ -93,7 +93,7 @@ export function AdminMembers() {
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <p className="eyebrow">Members</p>
-          <h1 className="mt-2 text-3xl font-semibold text-brand-950">Member accounts</h1>
+          <h1 className="mt-2 text-2xl font-semibold text-brand-950 sm:text-3xl">Member accounts</h1>
           <p className="mt-2 max-w-2xl text-sm leading-7 text-brand-600">
             Accounts are created automatically when someone signs in on the public site. You can also
             add, edit, suspend, or remove them here.
@@ -111,11 +111,11 @@ export function AdminMembers() {
         </div>
       )}
 
-      <div className="surface-card mt-6 overflow-hidden">
+      <div className="surface-card mt-6 overflow-x-auto">
         {loading ? (
           <p className="px-6 py-8 text-sm font-semibold text-brand-600">Loading…</p>
         ) : (
-          <table className="w-full min-w-[640px] text-left text-sm">
+          <table className="w-full min-w-[640px] text-left text-sm admin-table">
             <thead className="bg-brand-50 text-xs font-semibold uppercase tracking-[0.14em] text-brand-600">
               <tr>
                 <Th>Email</Th>
@@ -129,9 +129,9 @@ export function AdminMembers() {
             <tbody className="divide-y divide-brand-100">
               {members.map((member) => (
                 <tr key={member.id}>
-                  <td className="px-6 py-4 font-semibold text-brand-950">{member.email}</td>
-                  <td className="px-6 py-4 text-brand-700">{member.name || '—'}</td>
-                  <td className="px-6 py-4">
+                  <td className="px-6 py-4 font-semibold text-brand-950" data-label="Email">{member.email}</td>
+                  <td className="px-6 py-4 text-brand-700" data-label="Name">{member.name || '—'}</td>
+                  <td className="px-6 py-4" data-label="Account">
                     <span className="block text-xs font-semibold uppercase tracking-[0.12em] text-brand-500">
                       {accountTypeLabels[member.accountType] ?? member.accountType}
                     </span>
@@ -142,7 +142,7 @@ export function AdminMembers() {
                       Routing {member.routingNumber ?? '—'}
                     </span>
                   </td>
-                  <td className="px-6 py-4">
+                  <td className="px-6 py-4" data-label="Status">
                     <div className="flex flex-wrap gap-1">
                       <span
                         className={`rounded-full px-3 py-1 text-xs font-semibold ${statusBadgeStyle(member.status)}`}
@@ -161,10 +161,10 @@ export function AdminMembers() {
                       )}
                     </div>
                   </td>
-                  <td className="px-6 py-4 text-brand-600">
+                  <td className="px-6 py-4 text-brand-600" data-label="Last sign-in">
                     {member.signedInAt ? new Date(member.signedInAt).toLocaleString() : '—'}
                   </td>
-                  <td className="px-6 py-4">
+                  <td className="px-6 py-4" data-label="Actions">
                     <div className="flex flex-wrap gap-2">
                       <AdminButton variant="ghost" onClick={() => setForm(member)}>
                         <Pencil className="size-4" aria-hidden="true" />
@@ -196,7 +196,7 @@ export function AdminMembers() {
               ))}
               {members.length === 0 && (
                 <tr>
-                  <td colSpan={6} className="px-6 py-8 text-center text-brand-500">
+                  <td colSpan={6} className="px-6 py-8 text-center text-brand-500" data-label="">
                     No members yet.
                   </td>
                 </tr>
