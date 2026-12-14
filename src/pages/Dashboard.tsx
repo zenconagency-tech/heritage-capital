@@ -387,13 +387,15 @@ export function Dashboard() {
     showToast(`${money(amount)} added to your balance`)
   }
 
-  const sendZelle = ({ recipient, amount, memo }: ZelleInput) => {
+  const sendZelle = ({ recipient, contact, amount, memo }: ZelleInput) => {
+    const name = recipient.trim()
+    const destination = contact?.trim() ? `${name} (${contact.trim()})` : name
     void persistDebit({
-      name: recipient.trim(),
+      name,
       category: 'Zelle',
       amount,
       title: 'Zelle transfer sent',
-      body: `${money(amount)} was sent to ${recipient}.${memo ? ` Note: ${memo}` : ''}`,
+      body: `${money(amount)} was sent to ${destination}.${memo ? ` Note: ${memo}` : ''}`,
       toast: `${money(amount)} sent via Zelle`,
     })
   }

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import { createPortal } from 'react-dom'
-import { CheckCircle2, Loader2, Wallet, X } from 'lucide-react'
+import { ArrowLeft, CheckCircle2, Loader2, Wallet, X } from 'lucide-react'
 import { cn } from './utils'
 
 export function Sparkline({
@@ -193,6 +193,9 @@ export type FormModalProps = {
   subtitle?: string
   accent?: 'brand' | 'gold' | 'emerald' | 'zelle'
   icon?: ReactNode
+  // Optional back action for multi-step flows. When provided, an arrow is
+  // rendered in the header so the member can return to the previous step.
+  onBack?: () => void
   // A function lets a modal show different fields based on current values
   // (e.g. routing number for domestic vs SWIFT for international transfers).
   fields: ModalField[] | ((values: Record<string, string>) => ModalField[])
@@ -223,6 +226,7 @@ function FormModalContent({
   subtitle,
   accent = 'brand',
   icon,
+  onBack,
   fields,
   initialValues,
   submitLabel,
@@ -295,11 +299,21 @@ function FormModalContent({
       ) : (
         <form onSubmit={handleSubmit}>
           <div className="flex items-start justify-between gap-4 border-b border-brand-100/70 p-6 dark:border-white/10">
-            <div className="flex items-start gap-3">
-              <span className={cn('grid size-11 place-items-center rounded-xl', accentStyles[accent])}>
+            <div className="flex min-w-0 items-start gap-3">
+              {onBack && phase === 'form' && (
+                <button
+                  type="button"
+                  onClick={onBack}
+                  className="mt-1 grid size-8 shrink-0 place-items-center rounded-lg border border-brand-100 text-brand-500 transition hover:bg-brand-50 hover:text-brand-800 dark:border-white/10 dark:text-brand-300 dark:hover:bg-white/10 dark:hover:text-white"
+                  aria-label="Back to transfer methods"
+                >
+                  <ArrowLeft className="size-4" aria-hidden="true" />
+                </button>
+              )}
+              <span className={cn('grid size-11 shrink-0 place-items-center rounded-xl', accentStyles[accent])}>
                 {icon ?? <Wallet className="size-5" aria-hidden="true" />}
               </span>
-              <div>
+              <div className="min-w-0">
                 <h2 className="font-display text-xl font-semibold text-brand-950 dark:text-white">{title}</h2>
                 {subtitle && <p className="mt-0.5 text-sm text-brand-500 dark:text-brand-400">{subtitle}</p>}
               </div>

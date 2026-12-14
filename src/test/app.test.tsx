@@ -551,13 +551,14 @@ describe('Heritage Capital interactions', () => {
     })).toBe(true)
   })
 
-  it('persists a send-money transfer and debits the balance', async () => {
+  it('persists a local bank transfer from the send-money flow and debits the balance', async () => {
     const user = userEvent.setup()
     window.history.pushState({}, '', '/dashboard')
     localStorage.setItem(
       'heritage-session',
       JSON.stringify({ email: 'holder@example.com', signedInAt: Date.now() }),
     )
+    const paymentBodies: Array<Record<string, unknown>> = []
     const fetchMock = vi.fn().mockImplementation((input: string | URL | Request, init?: RequestInit) => {
       const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url
       if (url.includes('/api/members/status')) {
@@ -568,6 +569,7 @@ describe('Heritage Capital interactions', () => {
         })
       }
       if (url.includes('/api/members/payment') && init?.method === 'POST') {
+        paymentBodies.push(JSON.parse(String(init.body)) as Record<string, unknown>)
         return Promise.resolve({
           ok: true,
           headers: { get: () => 'application/json' },
@@ -623,19 +625,73 @@ describe('Heritage Capital interactions', () => {
     render(<App />)
 
     await user.click(await screen.findByRole('button', { name: /Send money/ }))
-    const recipientInput = screen.getByLabelText(/Recipient/)
-    await user.clear(recipientInput)
-    await user.type(recipientInput, 'Sam Rivera')
-    const amountInput = screen.getByLabelText(/Amount/)
-    await user.clear(amountInput)
-    await user.type(amountInput, '200')
-    await user.click(screen.getByRole('button', { name: 'Send payment' }))
 
+    // Step 1: pick a transfer method from the selection screen.
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: /Local bank transfer/ }))
+
+    // Step 2: the domestic form asks for the beneficiary, bank identifiers,
+    // amount, and an optional memo.
+    const dialog = within(screen.getByRole('dialog'))
+    await user.type(dialog.getByLabelText(/Beneficiary name/), 'Sam Rivera')
+    await user.type(dialog.getByLabelText(/Account number/), '1234567890')
+    await user.type(dialog.getByLabelText(/Routing number/), '125000105')
+    await user.type(dialog.getByLabelText(/Amount/), '200')
+    await user.click(dialog.getByRole('button', { name: 'Send transfer' }))
+
+    expect(await screen.findByRole('heading', { name: 'Transfer initiated' })).toBeTruthy()
     expect((await screen.findAllByText('$800.00')).length).toBeGreaterThan(0)
-    expect(fetchMock.mock.calls.some(([input, init]) => {
+    expect(paymentBodies.at(-1)).toMatchObject({
+      transferType: 'domestic',
+      routingNumber: '125000105',
+      accountNumber: '1234567890',
+      amountUsd: 200,
+    })
+  })
+
+  it('lets the member go back to the method picker and validates the Zelle contact', async () => {
+    const user = userEvent.setup()
+    window.history.pushState({}, '', '/dashboard')
+    localStorage.setItem(
+      'heritage-session',
+      JSON.stringify({ email: 'holder@example.com', signedInAt: Date.now() }),
+    )
+    const fetchMock = vi.fn().mockImplementation((input: string | URL | Request) => {
       const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url
-      return url.includes('/api/members/payment') && init?.method === 'POST'
-    })).toBe(true)
+      if (url.includes('/api/members/status')) {
+        return Promise.resolve({
+          ok: true,
+          headers: { get: () => 'application/json' },
+          json: async () => ({ balance: 1000, name: 'Ada Holder', email: 'holder@example.com' }),
+        })
+      }
+      return Promise.resolve({
+        ok: true,
+        headers: { get: () => 'application/json' },
+        json: async () => ({}),
+      })
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    render(<App />)
+
+    await user.click(await screen.findByRole('button', { name: /Send money/ }))
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: /Zelle/ }))
+    const dialog = within(screen.getByRole('dialog'))
+    expect(dialog.getByLabelText(/Recipient name/)).toBeTruthy()
+
+    // The back arrow returns to the method picker.
+    await user.click(dialog.getByRole('button', { name: 'Back to transfer methods' }))
+    expect(
+      within(screen.getByRole('dialog')).getByRole('button', { name: /International transfer/ }),
+    ).toBeTruthy()
+
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: /Zelle/ }))
+    const zelle = within(screen.getByRole('dialog'))
+    await user.type(zelle.getByLabelText(/Recipient name/), 'Sam Rivera')
+    await user.type(zelle.getByLabelText(/Email or phone number/), 'not-a-contact')
+    await user.type(zelle.getByLabelText(/Amount/), '25')
+    await user.click(zelle.getByRole('button', { name: 'Send with Zelle' }))
+
+    expect(await screen.findByText('Enter a valid email address or phone number')).toBeTruthy()
   })
 
   it('validates domestic and international transfer identifiers', async () => {

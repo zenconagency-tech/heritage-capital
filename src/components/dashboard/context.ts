@@ -152,7 +152,7 @@ export const localeOptions: LocaleOption[] = [
 
 export type SendInput = { recipient: string; amount: number; memo: string; method?: string }
 export type AddMoneyInput = { amount: number; source: string }
-export type ZelleInput = { recipient: string; amount: number; memo: string }
+export type ZelleInput = { recipient: string; contact?: string; amount: number; memo: string }
 export type TransferType = 'domestic' | 'international'
 
 export type TransferInput = {

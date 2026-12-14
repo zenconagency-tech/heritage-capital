@@ -4,7 +4,9 @@ import {
   ArrowLeftRight,
   Banknote,
   Check,
+  ChevronRight,
   Copy,
+  Globe,
   HandCoins,
   Landmark,
   MessageCircle,
@@ -12,6 +14,7 @@ import {
   Send,
   ShieldCheck,
   X,
+  Zap,
 } from 'lucide-react'
 import { useDashboard } from './context'
 import { FormModal, Modal, ZelleMark } from './ui'
@@ -94,38 +97,320 @@ function validateTransfer(values: Record<string, string>, available: number) {
   return errors
 }
 
-function SendModal() {
-  const { modal, closeModal, sendMoney, money, fiat } = useDashboard()
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+const PHONE_PATTERN = /^\+?[\d\s().-]{7,20}$/
 
+function validateZelle(values: Record<string, string>, available: number) {
+  const errors: Errors = {}
+  if (!values.recipient?.trim()) errors.recipient = 'Enter the recipient’s name'
+
+  const contact = values.contact?.trim() ?? ''
+  if (!contact) {
+    errors.contact = 'Enter an email address or phone number'
+  } else if (!EMAIL_PATTERN.test(contact) && !PHONE_PATTERN.test(contact)) {
+    errors.contact = 'Enter a valid email address or phone number'
+  }
+
+  const amountProblem = amountError(values.amount ?? '', available)
+  if (amountProblem) errors.amount = amountProblem
+  return errors
+}
+
+type SendMethod = 'local' | 'international' | 'zelle'
+
+const sendMethodOptions = [
+  {
+    id: 'local',
+    title: 'Local bank transfer',
+    description: 'Send via ACH or wire',
+    icon: Landmark,
+    tone: 'bg-brand-50 text-brand-700 dark:bg-brand-500/15 dark:text-brand-200',
+  },
+  {
+    id: 'international',
+    title: 'International transfer',
+    description: 'Send funds globally via SWIFT',
+    icon: Globe,
+    tone: 'bg-gold-100 text-gold-700 dark:bg-gold-400/15 dark:text-gold-200',
+  },
+  {
+    id: 'zelle',
+    title: 'Zelle',
+    description: 'Send instantly to email or phone',
+    icon: Zap,
+    tone: 'bg-[#6D1ED4]/10 text-[#6D1ED4] dark:bg-[#6D1ED4]/25 dark:text-white',
+  },
+] as const
+
+function SendModal() {
+  const { modal, closeModal, transfer, sendZelle, money, fiat } = useDashboard()
+  const [method, setMethod] = useState<SendMethod | null>(null)
+  const open = modal === 'send'
+
+  const close = () => {
+    setMethod(null)
+    closeModal()
+  }
+
+  if (!open) return null
+
+  // Step 1 — choose a transfer method.
+  if (!method) {
+    return (
+      <Modal open onClose={close} label="Send money">
+        <div className="flex items-start justify-between gap-4 border-b border-brand-100/70 p-6 dark:border-white/10">
+          <div className="flex items-start gap-3">
+            <span className="grid size-11 place-items-center rounded-xl bg-brand-50 text-brand-700 dark:bg-brand-500/15 dark:text-brand-200">
+              <Send className="size-5" aria-hidden="true" />
+            </span>
+            <div>
+              <h2 className="font-display text-xl font-semibold text-brand-950 dark:text-white">Send money</h2>
+              <p className="mt-0.5 text-sm text-brand-500 dark:text-brand-400">
+                Choose how you’d like to send funds.
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={close}
+            className="grid size-9 place-items-center rounded-lg text-brand-400 transition hover:bg-brand-50 hover:text-brand-700 dark:hover:bg-white/10 dark:hover:text-white"
+            aria-label="Close dialog"
+          >
+            <X className="size-5" aria-hidden="true" />
+          </button>
+        </div>
+
+        <div className="grid gap-3 p-6">
+          {sendMethodOptions.map((option) => {
+            const Icon = option.icon
+            return (
+              <button
+                key={option.id}
+                type="button"
+                onClick={() => setMethod(option.id)}
+                className="group flex w-full items-center gap-4 rounded-2xl border border-brand-100 bg-white p-4 text-left transition hover:border-brand-200 hover:bg-brand-50/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-gold-300 dark:border-white/10 dark:bg-white/[0.03] dark:hover:border-white/20 dark:hover:bg-white/[0.06]"
+              >
+                <span className={cn('grid size-12 shrink-0 place-items-center rounded-xl', option.tone)}>
+                  <Icon className="size-5" aria-hidden="true" />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block text-sm font-semibold text-brand-950 dark:text-white">
+                    {option.title}
+                  </span>
+                  <span className="mt-0.5 block text-xs text-brand-500 dark:text-brand-400">
+                    {option.description}
+                  </span>
+                </span>
+                <ChevronRight
+                  className="size-4 shrink-0 text-brand-300 transition group-hover:translate-x-0.5 group-hover:text-brand-500 dark:text-brand-500 dark:group-hover:text-white"
+                  aria-hidden="true"
+                />
+              </button>
+            )
+          })}
+        </div>
+      </Modal>
+    )
+  }
+
+  // Step 2 — Zelle has its own recipient fields.
+  if (method === 'zelle') {
+    return (
+      <FormModal
+        key="send-zelle"
+        open={open}
+        onClose={close}
+        onBack={() => setMethod(null)}
+        title="Zelle transfer"
+        subtitle="Send instantly to an email address or phone number."
+        accent="zelle"
+        icon={<ZelleMark className="size-6 text-[13px]" />}
+        submitLabel="Send with Zelle"
+        fields={[
+          {
+            name: 'recipient',
+            label: 'Recipient name',
+            placeholder: 'Full name',
+            autoComplete: 'name',
+          },
+          {
+            name: 'contact',
+            label: 'Email or phone number',
+            placeholder: 'name@email.com or (555) 123-4567',
+            hint: 'We’ll send the payment notification here',
+            autoComplete: 'off',
+          },
+          {
+            name: 'amount',
+            label: 'Amount',
+            type: 'number',
+            prefix: '$',
+            placeholder: '0.00',
+            hint: `Available ${money(fiat)}`,
+          },
+          {
+            name: 'memo',
+            label: 'Memo (optional)',
+            type: 'textarea',
+            placeholder: 'What is this for?',
+          },
+        ]}
+        initialValues={{ recipient: '', contact: '', amount: '', memo: '' }}
+        validate={(values) => validateZelle(values, fiat)}
+        onSubmit={(values) =>
+          sendZelle({
+            recipient: values.recipient.trim(),
+            contact: values.contact.trim(),
+            amount: Number(values.amount),
+            memo: values.memo.trim(),
+          })
+        }
+        successTitle="Zelle transfer sent"
+        successBody={(values) =>
+          `${money(Number(values.amount))} was sent to ${values.recipient.trim()} (${values.contact.trim()}).`
+        }
+        successMeta={(values) => [
+          { label: 'Recipient', value: values.recipient.trim() },
+          { label: 'Email or phone', value: values.contact.trim() },
+          { label: 'Amount', value: money(Number(values.amount)) },
+          { label: 'Speed', value: 'Usually within minutes' },
+        ]}
+      />
+    )
+  }
+
+  // Step 2 — local (domestic ACH/wire) or international (SWIFT) transfer.
+  const international = method === 'international'
   return (
     <FormModal
-      open={modal === 'send'}
-      onClose={closeModal}
-      title="Send money"
-      subtitle="Transfer funds to any recipient, instantly."
-      accent="brand"
-      icon={<Send className="size-5" aria-hidden="true" />}
-      submitLabel="Send payment"
-      fields={[
-        { name: 'recipient', label: 'Recipient', placeholder: 'Name, email or @handle' },
-        { name: 'amount', label: 'Amount', type: 'number', prefix: '$', placeholder: '0.00', hint: `Available ${money(fiat)}` },
-        { name: 'memo', label: 'Memo (optional)', type: 'textarea', placeholder: 'What is this for?' },
-      ]}
-      initialValues={{ recipient: '', amount: '', memo: '' }}
-      validate={(values) => {
-        const errors: Errors = {}
-        if (!values.recipient?.trim()) errors.recipient = 'Enter a recipient'
-        const amountProblem = amountError(values.amount ?? '', fiat)
-        if (amountProblem) errors.amount = amountProblem
-        return errors
-      }}
-      onSubmit={(values) =>
-        sendMoney({ recipient: values.recipient.trim(), amount: Number(values.amount), memo: values.memo.trim() })
+      key={method}
+      open={open}
+      onClose={close}
+      onBack={() => setMethod(null)}
+      title={international ? 'International transfer' : 'Local bank transfer'}
+      subtitle={
+        international
+          ? 'Send funds globally via SWIFT.'
+          : 'Send via ACH or wire to a U.S. bank account.'
       }
-      successTitle="Payment sent"
-      successBody={(values) => `${money(Number(values.amount))} is on its way to ${values.recipient.trim()}.`}
+      accent="brand"
+      icon={
+        international ? (
+          <Globe className="size-5" aria-hidden="true" />
+        ) : (
+          <Landmark className="size-5" aria-hidden="true" />
+        )
+      }
+      submitLabel="Send transfer"
+      fields={[
+        {
+          name: 'to',
+          label: 'Beneficiary name',
+          placeholder: 'Full legal name on the receiving account',
+          autoComplete: 'name',
+        },
+        ...(international
+          ? [
+              {
+                name: 'accountNumber',
+                label: 'IBAN / Account number',
+                placeholder: 'DE89370400440532013000',
+                hint: '5–34 letters and numbers',
+                autoComplete: 'off',
+              },
+              {
+                name: 'swiftCode',
+                label: 'SWIFT / BIC code',
+                placeholder: 'DEUTGBKBXXX',
+                hint: '8 or 11 characters: 6 letters, then letters or digits',
+                autoComplete: 'off',
+              },
+            ]
+          : [
+              {
+                name: 'accountNumber',
+                label: 'Account number',
+                placeholder: 'Account number',
+                hint: '5–34 letters and numbers',
+                autoComplete: 'off',
+              },
+              {
+                name: 'routingNumber',
+                label: 'Routing number',
+                placeholder: '125000105',
+                hint: 'Exactly 9 digits',
+                autoComplete: 'off',
+              },
+            ]),
+        {
+          name: 'amount',
+          label: 'Amount',
+          type: 'number',
+          prefix: '$',
+          placeholder: '0.00',
+          hint: `Available ${money(fiat)}`,
+        },
+        {
+          name: 'memo',
+          label: 'Memo (optional)',
+          type: 'textarea',
+          placeholder: 'Reference for this transfer',
+        },
+      ]}
+      initialValues={{
+        to: '',
+        accountNumber: '',
+        routingNumber: '',
+        swiftCode: '',
+        amount: '',
+        memo: '',
+      }}
+      validate={(values) =>
+        validateTransfer(
+          { ...values, transferType: international ? 'international' : 'domestic' },
+          fiat,
+        )
+      }
+      onSubmit={(values) =>
+        transfer({
+          transferType: international ? 'international' : 'domestic',
+          to: values.to.trim(),
+          accountNumber: normalizeIdentifier(values.accountNumber ?? ''),
+          routingNumber: international ? undefined : normalizeIdentifier(values.routingNumber ?? ''),
+          swiftCode: international
+            ? normalizeIdentifier(values.swiftCode ?? '').toUpperCase()
+            : undefined,
+          amount: Number(values.amount),
+          memo: values.memo.trim(),
+        })
+      }
+      successTitle="Transfer initiated"
+      successBody={(values) => {
+        const amount = money(Number(values.amount))
+        const account = maskIdentifier(values.accountNumber ?? '')
+        if (international) {
+          const swift = normalizeIdentifier(values.swiftCode ?? '').toUpperCase()
+          return `${amount} is on its way to ${values.to.trim()} via international wire (SWIFT ${swift}, IBAN ${account}).`
+        }
+        const routing = normalizeIdentifier(values.routingNumber ?? '')
+        return `${amount} is on its way to ${values.to.trim()} via ACH (routing ${routing}, account ${account}).`
+      }}
       successMeta={(values) => [
-        { label: 'Recipient', value: values.recipient.trim() },
+        { label: 'Beneficiary', value: values.to.trim() },
+        {
+          label: 'Transfer type',
+          value: international ? 'International (SWIFT)' : 'Domestic (ACH)',
+        },
+        international
+          ? {
+              label: 'SWIFT / BIC',
+              value: normalizeIdentifier(values.swiftCode ?? '').toUpperCase(),
+            }
+          : { label: 'Routing number', value: normalizeIdentifier(values.routingNumber ?? '') },
+        {
+          label: international ? 'IBAN' : 'Account number',
+          value: maskIdentifier(values.accountNumber ?? ''),
+        },
         { label: 'Amount', value: money(Number(values.amount)) },
       ]}
     />
