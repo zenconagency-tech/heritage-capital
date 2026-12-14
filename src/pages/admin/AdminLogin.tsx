@@ -50,8 +50,9 @@ export function AdminLogin() {
             {!adminEnabled && (
               <div className="mt-6">
                 <StatusNote tone="info">
-                  The admin backend is not enabled. Set <code>VITE_ENABLE_ADMIN=true</code> and
-                  configure the Supabase & admin env vars (see .env.example) to activate it.
+                  Admin is disabled in this build. Set <code>VITE_ENABLE_ADMIN=true</code> at build
+                  time, then restart the dev server or redeploy. The Supabase and admin credentials
+                  are server-side secrets — see the README and <code>.env.example</code>.
                 </StatusNote>
               </div>
             )}
