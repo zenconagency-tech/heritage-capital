@@ -633,6 +633,7 @@ describe('Heritage Capital interactions', () => {
     // amount, and an optional memo.
     const dialog = within(screen.getByRole('dialog'))
     await user.type(dialog.getByLabelText(/Beneficiary name/), 'Sam Rivera')
+    await user.type(dialog.getByLabelText(/Bank name/), 'First National Bank')
     await user.type(dialog.getByLabelText(/Account number/), '1234567890')
     await user.type(dialog.getByLabelText(/Routing number/), '125000105')
     await user.type(dialog.getByLabelText(/Amount/), '200')
@@ -642,6 +643,7 @@ describe('Heritage Capital interactions', () => {
     expect((await screen.findAllByText('$800.00')).length).toBeGreaterThan(0)
     expect(paymentBodies.at(-1)).toMatchObject({
       transferType: 'domestic',
+      bankName: 'First National Bank',
       routingNumber: '125000105',
       accountNumber: '1234567890',
       amountUsd: 200,
@@ -750,6 +752,7 @@ describe('Heritage Capital interactions', () => {
     expect(screen.queryByLabelText(/Routing \(ABA\) number/)).toBeNull()
 
     await user.type(screen.getByLabelText(/Beneficiary name/), 'Acme GmbH')
+    await user.type(screen.getByLabelText(/Bank name/), 'Deutsche Bank')
     await user.type(screen.getByLabelText(/SWIFT \/ BIC code/), '12345678')
     await user.type(screen.getByLabelText(/Account number \/ IBAN/), 'DE89370400440532013000')
     await user.type(screen.getByLabelText(/Amount/), '100')
@@ -781,6 +784,7 @@ describe('Heritage Capital interactions', () => {
     // The bank identifiers are sent to the API for storage on the ledger.
     expect(paymentBodies.at(-1)).toMatchObject({
       transferType: 'international',
+      bankName: 'Deutsche Bank',
       swiftCode: 'DEUTGBKBXXX',
       intermediarySwiftCode: 'CHASUS33XXX',
       accountNumber: 'DE89370400440532013000',

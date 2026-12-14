@@ -402,6 +402,7 @@ export function Dashboard() {
 
   const transfer = ({
     to,
+    bankName,
     amount,
     memo,
     transferType,
@@ -413,10 +414,10 @@ export function Dashboard() {
     const international = transferType === 'international'
     const accountMask = `•••• ${accountNumber.slice(-4)}`
     const destination = international
-      ? `IBAN ${accountMask} via SWIFT ${swiftCode ?? ''}${
+      ? `IBAN ${accountMask} at ${bankName} via SWIFT ${swiftCode ?? ''}${
           intermediarySwiftCode ? ` (intermediary ${intermediarySwiftCode})` : ''
         }`
-      : `account ${accountMask} (routing ${routingNumber ?? ''})`
+      : `account ${accountMask} at ${bankName} (routing ${routingNumber ?? ''})`
 
     void persistDebit({
       name: to.trim(),
@@ -428,6 +429,7 @@ export function Dashboard() {
       // Persist the bank identifiers on the transaction ledger for audit.
       transfer: {
         transferType,
+        bankName,
         routingNumber,
         swiftCode,
         intermediarySwiftCode,

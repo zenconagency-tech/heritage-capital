@@ -450,6 +450,7 @@ export type TransferType = 'domestic' | 'international'
 // Bank identifiers collected by the domestic/international transfer form.
 export type MemberTransferDetails = {
   transferType: TransferType
+  bankName?: string
   routingNumber?: string
   swiftCode?: string
   intermediarySwiftCode?: string

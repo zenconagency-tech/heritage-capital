@@ -158,6 +158,7 @@ export type TransferType = 'domestic' | 'international'
 export type TransferInput = {
   transferType: TransferType
   to: string
+  bankName: string
   amount: number
   memo: string
   // Domestic transfers use an ABA routing number; international transfers use

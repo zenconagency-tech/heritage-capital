@@ -5,6 +5,7 @@
 declare module '*.mjs' {
   export type TransferDetails = {
     transferType: '' | 'domestic' | 'international'
+    bankName: string
     routingNumber: string
     swiftCode: string
     intermediarySwiftCode: string

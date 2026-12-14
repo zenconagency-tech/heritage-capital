@@ -55,6 +55,9 @@ function validateTransfer(values: Record<string, string>, available: number) {
   // Common field: beneficiary name is required for both transfer types.
   if (!values.to?.trim()) errors.to = 'Enter the beneficiary’s full name'
 
+  // Common field: the receiving bank is required for both transfer types.
+  if (!values.bankName?.trim()) errors.bankName = 'Enter the beneficiary’s bank name'
+
   if (international) {
     // International rule: SWIFT/BIC is required, 8 or 11 alphanumeric
     // characters, with the first 6 characters as letters.
@@ -309,6 +312,12 @@ function SendModal() {
           placeholder: 'Full legal name on the receiving account',
           autoComplete: 'name',
         },
+        {
+          name: 'bankName',
+          label: 'Bank name',
+          placeholder: 'Beneficiary’s bank',
+          autoComplete: 'organization',
+        },
         ...(international
           ? [
               {
@@ -359,6 +368,7 @@ function SendModal() {
       ]}
       initialValues={{
         to: '',
+        bankName: '',
         accountNumber: '',
         routingNumber: '',
         swiftCode: '',
@@ -375,6 +385,7 @@ function SendModal() {
         transfer({
           transferType: international ? 'international' : 'domestic',
           to: values.to.trim(),
+          bankName: values.bankName.trim(),
           accountNumber: normalizeIdentifier(values.accountNumber ?? ''),
           routingNumber: international ? undefined : normalizeIdentifier(values.routingNumber ?? ''),
           swiftCode: international
@@ -388,15 +399,17 @@ function SendModal() {
       successBody={(values) => {
         const amount = money(Number(values.amount))
         const account = maskIdentifier(values.accountNumber ?? '')
+        const bank = values.bankName.trim()
         if (international) {
           const swift = normalizeIdentifier(values.swiftCode ?? '').toUpperCase()
-          return `${amount} is on its way to ${values.to.trim()} via international wire (SWIFT ${swift}, IBAN ${account}).`
+          return `${amount} is on its way to ${values.to.trim()} at ${bank} via international wire (SWIFT ${swift}, IBAN ${account}).`
         }
         const routing = normalizeIdentifier(values.routingNumber ?? '')
-        return `${amount} is on its way to ${values.to.trim()} via ACH (routing ${routing}, account ${account}).`
+        return `${amount} is on its way to ${values.to.trim()} at ${bank} via ACH (routing ${routing}, account ${account}).`
       }}
       successMeta={(values) => [
         { label: 'Beneficiary', value: values.to.trim() },
+        { label: 'Bank name', value: values.bankName.trim() },
         {
           label: 'Transfer type',
           value: international ? 'International (SWIFT)' : 'Domestic (ACH)',
@@ -493,6 +506,12 @@ function TransferModal() {
             placeholder: 'Full legal name on the receiving account',
             autoComplete: 'name',
           },
+          {
+            name: 'bankName',
+            label: 'Bank name',
+            placeholder: 'Beneficiary’s bank',
+            autoComplete: 'organization',
+          },
           ...(international
             ? [
                 {
@@ -545,6 +564,7 @@ function TransferModal() {
       initialValues={{
         transferType: 'domestic',
         to: '',
+        bankName: '',
         routingNumber: '',
         swiftCode: '',
         intermediarySwiftCode: '',
@@ -558,6 +578,7 @@ function TransferModal() {
         transfer({
           transferType: international ? 'international' : 'domestic',
           to: values.to.trim(),
+          bankName: values.bankName.trim(),
           routingNumber: international ? undefined : normalizeIdentifier(values.routingNumber ?? ''),
           swiftCode: international ? normalizeIdentifier(values.swiftCode ?? '').toUpperCase() : undefined,
           intermediarySwiftCode: international
@@ -579,13 +600,14 @@ function TransferModal() {
             }`
           : `routing ${normalizeIdentifier(values.routingNumber ?? '')}`
         const accountLabel = international ? 'IBAN' : 'account'
-        return `${money(Number(values.amount))} is on its way to ${values.to.trim()} via ${channel} (${bankIdentifier}, ${accountLabel} ${maskIdentifier(values.accountNumber ?? '')}).`
+        return `${money(Number(values.amount))} is on its way to ${values.to.trim()} at ${values.bankName.trim()} via ${channel} (${bankIdentifier}, ${accountLabel} ${maskIdentifier(values.accountNumber ?? '')}).`
       }}
       successMeta={(values) => {
         const international = values.transferType === 'international'
         const intermediary = normalizeIdentifier(values.intermediarySwiftCode ?? '').toUpperCase()
         return [
           { label: 'Beneficiary', value: values.to.trim() },
+          { label: 'Bank name', value: values.bankName.trim() },
           {
             label: 'Transfer type',
             value: international ? 'International (SWIFT)' : 'Domestic (ACH)',

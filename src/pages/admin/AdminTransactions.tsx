@@ -26,6 +26,7 @@ type TransactionForm = {
   affectsBalance: boolean
   fundingSource: string
   transferType: '' | 'domestic' | 'international'
+  bankName: string
   routingNumber: string
   swiftCode: string
   intermediarySwiftCode: string
@@ -51,6 +52,7 @@ const emptyForm = (memberEmail = ''): TransactionForm => ({
   affectsBalance: true,
   fundingSource: '',
   transferType: '',
+  bankName: '',
   routingNumber: '',
   swiftCode: '',
   intermediarySwiftCode: '',
@@ -63,12 +65,13 @@ const maskAccount = (value: string) => {
 }
 
 function transferSummary(transaction: TransactionRecord) {
+  const bank = transaction.bankName ? `${transaction.bankName} · ` : ''
   if (transaction.transferType === 'domestic') {
-    return `ACH · Routing ${transaction.routingNumber || '—'} · Acct ${maskAccount(transaction.accountNumber) || '—'}`
+    return `${bank}ACH · Routing ${transaction.routingNumber || '—'} · Acct ${maskAccount(transaction.accountNumber) || '—'}`
   }
   if (transaction.transferType === 'international') {
     return [
-      `SWIFT ${transaction.swiftCode || '—'}`,
+      `${bank}SWIFT ${transaction.swiftCode || '—'}`,
       transaction.intermediarySwiftCode ? `via ${transaction.intermediarySwiftCode}` : '',
       `IBAN ${maskAccount(transaction.accountNumber) || '—'}`,
     ]
@@ -194,6 +197,7 @@ export function AdminTransactions() {
         affectsBalance: transaction.affectsBalance !== false,
         fundingSource: transaction.fundingSource ?? '',
         transferType: transaction.transferType ?? '',
+        bankName: transaction.bankName ?? '',
         routingNumber: transaction.routingNumber ?? '',
         swiftCode: transaction.swiftCode ?? '',
         intermediarySwiftCode: transaction.intermediarySwiftCode ?? '',
@@ -222,6 +226,7 @@ export function AdminTransactions() {
       affectsBalance: form.affectsBalance,
       fundingSource: form.fundingSource.trim(),
       transferType: form.transferType,
+      bankName: form.bankName.trim(),
       routingNumber: form.routingNumber.trim(),
       swiftCode: form.swiftCode.trim(),
       intermediarySwiftCode: form.intermediarySwiftCode.trim(),
@@ -550,6 +555,16 @@ export function AdminTransactions() {
                     <option value="international">International (SWIFT)</option>
                   </select>
                 </Field>
+                {form.transferType && (
+                  <Field label="Bank name" hint="Beneficiary’s bank">
+                    <input
+                      className="input-field"
+                      value={form.bankName}
+                      placeholder="First National Bank"
+                      onChange={(e) => setForm({ ...form, bankName: e.target.value })}
+                    />
+                  </Field>
+                )}
                 {form.transferType === 'domestic' && (
                   <Field label="Routing (ABA) number" hint="Exactly 9 digits">
                     <input

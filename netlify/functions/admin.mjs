@@ -329,6 +329,7 @@ function transactionRow(row) {
     affectsBalance: row.affects_balance !== false,
     fundingSource: row.funding_source ?? '',
     transferType: row.transfer_type ?? '',
+    bankName: row.bank_name ?? '',
     routingNumber: row.routing_number ?? '',
     swiftCode: row.swift_code ?? '',
     intermediarySwiftCode: row.intermediary_swift_code ?? '',
@@ -1167,6 +1168,7 @@ function parseTransferDetails(body) {
     return {
       details: {
         transferType: '',
+        bankName: '',
         routingNumber: '',
         swiftCode: '',
         intermediarySwiftCode: '',
@@ -1175,10 +1177,18 @@ function parseTransferDetails(body) {
     }
   }
 
+  const bankName = String(body?.bankName ?? '').trim()
   const routingNumber = normalizeBankIdentifier(body?.routingNumber)
   const swiftCode = normalizeBankIdentifier(body?.swiftCode).toUpperCase()
   const intermediarySwiftCode = normalizeBankIdentifier(body?.intermediarySwiftCode).toUpperCase()
   const accountNumber = normalizeBankIdentifier(body?.accountNumber)
+
+  if (!bankName) {
+    return { error: 'Bank name is required.' }
+  }
+  if (bankName.length > 120) {
+    return { error: 'Bank name must be 120 characters or fewer.' }
+  }
 
   if (transferType === 'domestic') {
     if (!ROUTING_NUMBER_PATTERN.test(routingNumber)) {
@@ -1201,6 +1211,7 @@ function parseTransferDetails(body) {
   return {
     details: {
       transferType,
+      bankName,
       routingNumber: transferType === 'domestic' ? routingNumber : '',
       swiftCode: transferType === 'international' ? swiftCode : '',
       intermediarySwiftCode: transferType === 'international' ? intermediarySwiftCode : '',
@@ -1214,7 +1225,7 @@ function parseTransferDetails(body) {
 const isMissingTransferSchemaError = (message) => {
   const text = String(message ?? '')
   return (
-    /transfer_type|routing_number|swift_code|intermediary_swift_code|account_number/i.test(text) &&
+    /transfer_type|bank_name|routing_number|swift_code|intermediary_swift_code|account_number/i.test(text) &&
     /column|does not exist|schema cache/i.test(text)
   )
 }
@@ -1280,6 +1291,7 @@ async function handleMemberPayment(body) {
   const transferPayload = transferDetails.transferType
     ? {
         transfer_type: transferDetails.transferType,
+        bank_name: transferDetails.bankName,
         routing_number: transferDetails.routingNumber,
         swift_code: transferDetails.swiftCode,
         intermediary_swift_code: transferDetails.intermediarySwiftCode,
@@ -1293,13 +1305,23 @@ async function handleMemberPayment(body) {
     .select()
     .maybeSingle()
 
-  // Keep transfers working if the transfer-details migration has not been run.
+  // Keep transfers working if the bank-name migration has not been run yet.
+  // Retry with the original identifier columns first, then without them.
   if (error && transferPayload.transfer_type && isMissingTransferSchemaError(error.message)) {
+    const legacyTransferPayload = { ...transferPayload }
+    delete legacyTransferPayload.bank_name
     ;({ data: transaction, error } = await supabase
       .from('transactions')
-      .insert(basePayload)
+      .insert({ ...basePayload, ...legacyTransferPayload })
       .select()
       .maybeSingle())
+    if (error && isMissingTransferSchemaError(error.message)) {
+      ;({ data: transaction, error } = await supabase
+        .from('transactions')
+        .insert(basePayload)
+        .select()
+        .maybeSingle())
+    }
   }
 
   if (error) return { error: json(400, { error: error.message }) }
@@ -1649,6 +1671,7 @@ function transactionPayload(body) {
     affects_balance: body?.affectsBalance !== false,
     funding_source: String(body?.fundingSource ?? '').trim(),
     transfer_type: ['domestic', 'international'].includes(body?.transferType) ? body.transferType : '',
+    bank_name: String(body?.bankName ?? '').trim(),
     routing_number: String(body?.routingNumber ?? '').trim(),
     swift_code: String(body?.swiftCode ?? '').trim().toUpperCase(),
     intermediary_swift_code: String(body?.intermediarySwiftCode ?? '').trim().toUpperCase(),
