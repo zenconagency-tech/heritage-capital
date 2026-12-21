@@ -12,6 +12,12 @@ export type MemberRecord = {
   id: string
   email: string
   name: string
+  phone: string
+  address: string
+  idDocumentName: string
+  idDocumentData: string
+  proofOfAddressName: string
+  proofOfAddressData: string
   status: MemberStatus
   suspended: boolean
   irsHold: boolean

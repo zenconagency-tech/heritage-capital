@@ -4,7 +4,7 @@ import type { MemberRecord } from '../../services/adminApi'
 import { createMember, deleteMember, listMembers, updateMember } from '../../services/adminApi'
 import { AdminButton, Field, Modal, StatusNote, Th } from './AdminUi'
 
-const emptyMember = { id: '', email: '', name: '', suspended: false, irsHold: false }
+const emptyMember = { id: '', email: '', name: '', phone: '', address: '', idDocumentName: '', idDocumentData: '', proofOfAddressName: '', proofOfAddressData: '', status: 'pending' as const, suspended: false, irsHold: false, accountType: 'personal' as const }
 
 function statusLabel(status: MemberRecord['status']) {
   if (status === 'approved') return 'Approved'
@@ -220,6 +220,34 @@ export function AdminMembers() {
             <Field label="Name">
               <input className="input-field" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
             </Field>
+            <Field label="Phone (for SMS alerts)">
+              <input className="input-field" type="tel" value={form.phone ?? ''} onChange={(e) => setForm({ ...form, phone: e.target.value })} placeholder="+1 (555) 000-0000" />
+            </Field>
+            <Field label="Address">
+              <textarea className="input-field min-h-20 resize-y" value={form.address ?? ''} onChange={(e) => setForm({ ...form, address: e.target.value })} />
+            </Field>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div className="rounded-2xl border border-brand-100 bg-brand-50/40 p-4">
+                <p className="text-xs font-semibold uppercase tracking-[0.14em] text-brand-500">ID card</p>
+                {form.idDocumentData ? (
+                  <a className="mt-2 inline-block text-sm font-semibold text-brand-800 underline" href={form.idDocumentData} target="_blank" rel="noreferrer">
+                    {form.idDocumentName || 'View uploaded ID'}
+                  </a>
+                ) : (
+                  <p className="mt-2 text-sm text-brand-600">No ID uploaded.</p>
+                )}
+              </div>
+              <div className="rounded-2xl border border-brand-100 bg-brand-50/40 p-4">
+                <p className="text-xs font-semibold uppercase tracking-[0.14em] text-brand-500">Proof of address</p>
+                {form.proofOfAddressData ? (
+                  <a className="mt-2 inline-block text-sm font-semibold text-brand-800 underline" href={form.proofOfAddressData} target="_blank" rel="noreferrer">
+                    {form.proofOfAddressName || 'View proof of address'}
+                  </a>
+                ) : (
+                  <p className="mt-2 text-sm text-brand-600">No proof uploaded.</p>
+                )}
+              </div>
+            </div>
             <label className="flex items-center gap-2 text-sm font-semibold text-brand-800">
               <input
                 type="checkbox"

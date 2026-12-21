@@ -56,6 +56,31 @@ Set as Cloudflare Worker secrets (`wrangler secret put <NAME>`) or Netlify envir
 
 If the secrets are missing, the form returns a clear error and surfaces a direct `mailto:` fallback instead of failing silently.
 
+### Transaction settlement alerts (server-side, optional)
+
+Sends an email (Resend) and SMS (Termii) when a transaction is persisted as **settled/successful** (member deposit/payment/crypto trade, or an admin-created/transitioned successful transaction). No alerts are sent for pending/failed/non-settled events. Missing provider config is skipped safely (the transaction still succeeds).
+
+| Variable | Purpose |
+| --- | --- |
+| `RESEND_API_KEY` | Reused for alert emails |
+| `ALERT_FROM_EMAIL` | Alert sender (falls back to `CONTACT_FROM_EMAIL`) |
+| `ALERT_SUPPORT_EMAIL` | Support address shown in the alert |
+| `BRAND_NAME` | Brand name in the alert (default: Heritage Capital) |
+| `APP_BASE_URL` | App URL included in the alert |
+| `TERMII_API_KEY` | Termii SMS API key |
+| `TERMII_SENDER_ID` | Approved Termii sender ID |
+| `TERMII_BASE_URL` / `TERMII_CHANNEL` | Optional Termii overrides |
+
+### Live chat widget (build-time, optional)
+
+The site can load a responsive live-chat widget globally (see `src/components/LiveChat.tsx`). Configure one provider via build-time `VITE_*` vars:
+
+- **LenoChat (recommended):** set `VITE_LENOCHAT_LICENSE` to the license key from your LenoChat dashboard/widget install snippet (loads the official `https://my-cdn.lenochat.com/lenochat.js` loader).
+- **Tawk.to fallback:** set `VITE_TAWK_PROPERTY_ID` and `VITE_TAWK_WIDGET_ID`.
+- **Other provider:** set `VITE_LIVECHAT_SCRIPT_URL` to the provider's embed script URL.
+
+If none are set, no chat widget is loaded.
+
 ### Admin/content backend secrets (server-side)
 
 Set as Cloudflare Worker secrets (`wrangler secret put <NAME>`) or Netlify environment variables.

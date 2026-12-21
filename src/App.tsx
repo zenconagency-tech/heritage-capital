@@ -83,6 +83,7 @@ export default function App() {
                   <Route path="members" element={<AdminMembers />} />
                 </Route>
               </Routes>
+              </Suspense>
             </BrowserRouter>
           </AdminAuthProvider>
         </ContentProvider>

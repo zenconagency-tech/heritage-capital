@@ -17,16 +17,46 @@ export function Register() {
   const [submitting, setSubmitting] = useState(false)
   const [success, setSuccess] = useState(false)
 
+  function readFileAsDataUrl(file: File): Promise<string> {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader()
+      reader.onload = () => resolve(String(reader.result ?? ''))
+      reader.onerror = () => reject(new Error('file_read_failed'))
+      reader.readAsDataURL(file)
+    })
+  }
+
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const data = new FormData(event.currentTarget)
     const name = String(data.get('name') ?? '').trim()
     const email = String(data.get('email') ?? '').trim()
+    const phone = String(data.get('phone') ?? '').trim()
+    const address = String(data.get('address') ?? '').trim()
     const password = String(data.get('password') ?? '')
     const accountType = String(data.get('accountType') ?? 'personal') as AccountType
+    const idDocumentFile = data.get('idDocument')
+    const proofOfAddressFile = data.get('proofOfAddress')
 
-    if (!name || !email || !password) {
-      setError('Please complete all fields to continue.')
+    if (!name || !email || !password || !address) {
+      setError('Please complete all required fields to continue.')
+      return
+    }
+    if (phone && !/^[+()\d\s.-]{7,40}$/.test(phone)) {
+      setError('Please enter a valid phone number.')
+      return
+    }
+    if (!(idDocumentFile instanceof File) || !idDocumentFile.name) {
+      setError('Please upload a valid ID card.')
+      return
+    }
+    if (!(proofOfAddressFile instanceof File) || !proofOfAddressFile.name) {
+      setError('Please upload proof of address (utility bill or phone bill).')
+      return
+    }
+    const maxBytes = 2 * 1024 * 1024
+    if (idDocumentFile.size > maxBytes || proofOfAddressFile.size > maxBytes) {
+      setError('Each uploaded file must be 2MB or smaller.')
       return
     }
     if (password.length < 6) {
@@ -36,14 +66,33 @@ export function Register() {
 
     setSubmitting(true)
     setError(null)
-    const result = await registerMember({ name, email, password, accountType })
-    setSubmitting(false)
-    if (!result.ok) {
-      setError(result.error ?? 'We could not create your account. Please try again.')
-      return
+    try {
+      const [idDocumentData, proofOfAddressData] = await Promise.all([
+        readFileAsDataUrl(idDocumentFile),
+        readFileAsDataUrl(proofOfAddressFile),
+      ])
+      const result = await registerMember({
+        name,
+        email,
+        phone,
+        address,
+        idDocumentName: idDocumentFile.name,
+        idDocumentData,
+        proofOfAddressName: proofOfAddressFile.name,
+        proofOfAddressData,
+        password,
+        accountType,
+      })
+      if (!result.ok) {
+        setError(result.error ?? 'We could not create your account. Please try again.')
+        return
+      }
+      setSuccess(true)
+    } catch {
+      setError('We could not read the selected files. Please try again.')
+    } finally {
+      setSubmitting(false)
     }
-
-    setSuccess(true)
   }
 
   return (
@@ -122,6 +171,60 @@ export function Register() {
                     placeholder="you@example.com"
                     className="input-field"
                   />
+                </div>
+                <div>
+                  <label htmlFor="phone" className="block text-sm font-semibold">
+                    Phone number <span className="font-normal text-brand-500">(for SMS alerts)</span>
+                  </label>
+                  <input
+                    id="phone"
+                    name="phone"
+                    type="tel"
+                    autoComplete="tel"
+                    placeholder="+1 (555) 000-0000"
+                    className="input-field"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="address" className="block text-sm font-semibold">
+                    Residential address
+                  </label>
+                  <textarea
+                    id="address"
+                    name="address"
+                    required
+                    autoComplete="street-address"
+                    placeholder="Street, city, state, ZIP/postal code"
+                    className="input-field min-h-24 resize-y"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="idDocument" className="block text-sm font-semibold">
+                    Valid ID card upload
+                  </label>
+                  <input
+                    id="idDocument"
+                    name="idDocument"
+                    type="file"
+                    required
+                    accept="image/*,.pdf"
+                    className="input-field file:mr-3 file:rounded-full file:border-0 file:bg-brand-50 file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-brand-800"
+                  />
+                  <p className="mt-2 text-xs leading-5 text-brand-500">Upload a government-issued ID (image or PDF, max 2MB).</p>
+                </div>
+                <div>
+                  <label htmlFor="proofOfAddress" className="block text-sm font-semibold">
+                    Proof of address
+                  </label>
+                  <input
+                    id="proofOfAddress"
+                    name="proofOfAddress"
+                    type="file"
+                    required
+                    accept="image/*,.pdf"
+                    className="input-field file:mr-3 file:rounded-full file:border-0 file:bg-brand-50 file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-brand-800"
+                  />
+                  <p className="mt-2 text-xs leading-5 text-brand-500">Utility bill or phone bill showing your address (image or PDF, max 2MB).</p>
                 </div>
                 <div>
                   <label htmlFor="password" className="block text-sm font-semibold">

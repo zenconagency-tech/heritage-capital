@@ -11,6 +11,12 @@ export const accountTypeOptions: { value: AccountType; label: string }[] = [
 export type RegisterPayload = {
   name: string
   email: string
+  phone: string
+  address: string
+  idDocumentName: string
+  idDocumentData: string
+  proofOfAddressName: string
+  proofOfAddressData: string
   password: string
   accountType: AccountType
 }

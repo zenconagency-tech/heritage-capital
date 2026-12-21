@@ -44,7 +44,7 @@ export function PageHero({ eyebrow, title, description, crumb, children, image }
             height={image.height}
             fetchPriority={image.priority ? 'high' : 'auto'}
             loading={image.priority ? 'eager' : 'lazy'}
-            decoding="async"
+            decoding={image.priority ? 'sync' : 'async'}
             className={`h-full w-full object-cover ${pos}`}
           />
         </picture>
@@ -52,7 +52,7 @@ export function PageHero({ eyebrow, title, description, crumb, children, image }
         <div className="absolute inset-0 bg-gradient-to-t from-brand-950/70 via-brand-950/10 to-brand-950/30" aria-hidden="true" />
         <div className="hero-grid pointer-events-none absolute inset-0 opacity-40" aria-hidden="true" />
 
-        <div className="container-page relative py-20 sm:py-24 lg:py-28">
+        <div className="container-page relative py-16 sm:py-24 lg:py-28">
           <nav className="flex items-center gap-2 text-xs font-medium text-brand-100/70" aria-label="Breadcrumb">
             <Link to="/" className="transition-colors hover:text-white">
               Home
@@ -65,7 +65,7 @@ export function PageHero({ eyebrow, title, description, crumb, children, image }
             <h1 className="mt-4 font-display text-4xl leading-[1.04] font-semibold tracking-tight text-white sm:text-5xl lg:text-6xl">
               {title}
             </h1>
-            <p className="mt-5 max-w-2xl text-lg leading-8 text-brand-100/80">{description}</p>
+            <p className="mt-5 max-w-2xl text-base leading-7 text-brand-100/80 sm:text-lg sm:leading-8">{description}</p>
             {children && <div className="mt-8 flex flex-wrap gap-3">{children}</div>}
           </div>
         </div>

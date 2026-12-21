@@ -12,6 +12,7 @@
 
 import { createClient } from '@supabase/supabase-js'
 import crypto from 'node:crypto'
+import { notifyTransactionSettled, normalizeTransaction } from '../../server/transactionAlerts.mjs'
 
 const JSON_HEADERS = {
   'Content-Type': 'application/json',
@@ -26,6 +27,40 @@ const json = (status, body, extraHeaders = {}) =>
 
 const COOKIE_NAME = 'hc_admin_session'
 const SESSION_MAX_AGE = 60 * 60 * 8 // 8 hours, like Vault Bank's session window
+
+async function resolveAlertMember(email) {
+  const normalized = String(email ?? '').trim().toLowerCase()
+  if (!normalized || !supabase) return { email: normalized, name: '', phone: '' }
+  const { data } = await supabase
+    .from('members')
+    .select('name, email, phone')
+    .eq('email', normalized)
+    .maybeSingle()
+  return { email: normalized, name: data?.name ?? '', phone: data?.phone ?? '' }
+}
+
+const brandForEnv = () => ({
+  name: process.env.BRAND_NAME || 'Heritage Capital',
+  supportEmail: process.env.ALERT_SUPPORT_EMAIL || process.env.CONTACT_TO_EMAIL || 'support@heritagecapital.example',
+  appUrl: process.env.APP_BASE_URL || process.env.URL || 'https://heritage-capital.zencon-agency.workers.dev',
+})
+
+async function maybeNotifySettlement(transaction, { previousStatus = null, action = 'create' } = {}) {
+  if (!transaction) return
+  const email = transaction.memberEmail ?? transaction.member_email
+  const member = await resolveAlertMember(email)
+  const result = notifyTransactionSettled({
+    env: process.env,
+    waitUntil: undefined,
+    transaction: normalizeTransaction(transaction),
+    member,
+    brand: brandForEnv(),
+    previousStatus,
+    action,
+  })
+  // Netlify functions end after the response; await best-effort dispatch when not queued.
+  if (result && result.promise) await result.promise
+}
 
 // --- Environment / Supabase -------------------------------------------------
 const supabaseUrl = process.env.SUPABASE_URL
@@ -227,6 +262,12 @@ function memberRow(row) {
     id: row.id,
     email: row.email,
     name: row.name ?? '',
+    phone: row.phone ?? '',
+    address: row.address ?? '',
+    idDocumentName: row.id_document_name ?? '',
+    idDocumentData: row.id_document_data ?? '',
+    proofOfAddressName: row.proof_of_address_name ?? '',
+    proofOfAddressData: row.proof_of_address_data ?? '',
     status: row.status ?? 'pending',
     suspended: Boolean(row.suspended),
     irsHold: Boolean(row.irs_hold),
@@ -583,11 +624,14 @@ async function handleMemberCryptoSend(body) {
     }
   }
 
+  const settledTransaction = sentTransaction ? transactionRow(sentTransaction) : null
+  if (settledTransaction) await maybeNotifySettlement(settledTransaction, { action: 'create' })
+
   return {
     response: json(200, {
       ok: true,
       investment: investmentRow(updated),
-      transaction: sentTransaction ? transactionRow(sentTransaction) : null,
+      transaction: settledTransaction,
       transfer: {
         symbol: holding.symbol,
         name: holding.name ?? '',
@@ -758,6 +802,9 @@ async function handleMemberCryptoTrade(body) {
     }
   }
 
+  const settledTransaction = transaction ? transactionRow(transaction) : null
+  if (settledTransaction) await maybeNotifySettlement(settledTransaction, { action: 'create' })
+
   return {
     response: json(200, {
       ok: true,
@@ -766,7 +813,7 @@ async function handleMemberCryptoTrade(body) {
       fee: cardFee,
       total,
       investment: investmentRow(updated),
-      transaction: transaction ? transactionRow(transaction) : null,
+      transaction: settledTransaction,
       card: fundingSource === 'card' && side === 'buy' ? { brand: cardBrand, last4: cardLast4 } : null,
     }),
   }
@@ -1051,13 +1098,16 @@ async function handleMemberCardApply(body) {
     transaction = inserted
   }
 
+  const settledTransaction = transaction ? transactionRow(transaction) : null
+  if (settledTransaction) await maybeNotifySettlement(settledTransaction, { action: 'create' })
+
   return {
     response: json(200, {
       ok: true,
       card: cardRow(card),
       fee,
       balance: roundUsd(Math.max(0, balance - fee)),
-      transaction: transaction ? transactionRow(transaction) : null,
+      transaction: settledTransaction,
     }),
   }
 }
@@ -1136,11 +1186,14 @@ async function handleMemberDeposit(body) {
     .maybeSingle()
   if (error) return { error: json(400, { error: error.message }) }
 
+  const settledTransaction = transaction ? transactionRow(transaction) : null
+  if (settledTransaction) await maybeNotifySettlement(settledTransaction, { action: 'create' })
+
   const balance = await handleMemberBalance(email)
   return {
     response: json(200, {
       ok: true,
-      transaction: transaction ? transactionRow(transaction) : null,
+      transaction: settledTransaction,
       balance: balance ?? 0,
     }),
   }
@@ -1326,10 +1379,13 @@ async function handleMemberPayment(body) {
 
   if (error) return { error: json(400, { error: error.message }) }
 
+  const settledTransaction = transaction ? transactionRow(transaction) : null
+  if (settledTransaction) await maybeNotifySettlement(settledTransaction, { action: 'create' })
+
   return {
     response: json(200, {
       ok: true,
-      transaction: transaction ? transactionRow(transaction) : null,
+      transaction: settledTransaction,
       balance: roundUsd(Math.max(0, balance - amountUsd)),
     }),
   }
@@ -1428,11 +1484,22 @@ async function handleRegister(body) {
 
   const name = String(body?.name ?? '').trim()
   const email = String(body?.email ?? '').trim().toLowerCase()
+  const phone = String(body?.phone ?? '').trim().slice(0, 40)
+  const address = String(body?.address ?? '').trim().slice(0, 240)
+  const idDocumentName = String(body?.idDocumentName ?? '').trim().slice(0, 120)
+  const idDocumentData = String(body?.idDocumentData ?? '').trim()
+  const proofOfAddressName = String(body?.proofOfAddressName ?? '').trim().slice(0, 120)
+  const proofOfAddressData = String(body?.proofOfAddressData ?? '').trim()
   const password = String(body?.password ?? '')
   const type = accountType(body?.accountType)
 
   if (name.length < 2) return { error: json(400, { error: 'Please enter your full name.' }) }
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { error: json(400, { error: 'Please enter a valid email address.' }) }
+  if (phone && !/^[+()\d\s.-]{7,40}$/.test(phone)) return { error: json(400, { error: 'Please enter a valid phone number.' }) }
+  if (address.length < 8) return { error: json(400, { error: 'Please enter your residential address.' }) }
+  if (!idDocumentData.startsWith('data:') || !idDocumentName) return { error: json(400, { error: 'Please upload a valid ID card.' }) }
+  if (!proofOfAddressData.startsWith('data:') || !proofOfAddressName) return { error: json(400, { error: 'Please upload proof of address (utility/phone bill).' }) }
+  if (idDocumentData.length > 2_800_000 || proofOfAddressData.length > 2_800_000) return { error: json(400, { error: 'Uploaded files are too large. Please use files under 2MB.' }) }
   if (password.length < 6) return { error: json(400, { error: 'Password must be at least 6 characters.' }) }
 
   const { data: existing } = await supabase.from('members').select('id').eq('email', email).maybeSingle()
@@ -1443,6 +1510,12 @@ async function handleRegister(body) {
   const { error } = await supabase.from('members').insert({
     email,
     name,
+    phone,
+    address,
+    id_document_name: idDocumentName,
+    id_document_data: idDocumentData,
+    proof_of_address_name: proofOfAddressName,
+    proof_of_address_data: proofOfAddressData,
     status: 'pending',
     account_type: type,
     password_hash: `${salt}:${hash}`,
@@ -1616,6 +1689,7 @@ function memberPayload(body) {
   const payload = {
     email: String(body?.email ?? '').trim().toLowerCase(),
     name: String(body?.name ?? '').trim(),
+    phone: String(body?.phone ?? '').trim().slice(0, 40),
     suspended: Boolean(body?.suspended),
     irs_hold: Boolean(body?.irsHold),
   }
@@ -1964,10 +2038,27 @@ export default async function handler(request) {
     }
     if (method === 'POST' && !id) {
       const result = await create('transactions', transactionPayload(body))
+      if (!result.error && result.response?.status === 200) {
+        const created = await result.response.clone().json().catch(() => null)
+        if (created && String(created.status ?? '').toLowerCase() === 'successful') {
+          await maybeNotifySettlement(created, { action: 'create' })
+        }
+      }
       return result.error ?? result.response
     }
     if (method === 'PUT' && id) {
+      let previousStatus = null
+      try {
+        const { data: before } = await supabase.from('transactions').select('status').eq('id', id).maybeSingle()
+        previousStatus = before?.status ?? null
+      } catch {}
       const result = await update('transactions', id, transactionPayload(body))
+      if (!result.error && result.response?.status === 200) {
+        const updated = await result.response.clone().json().catch(() => null)
+        if (updated) {
+          await maybeNotifySettlement(updated, { previousStatus, action: 'status_transition' })
+        }
+      }
       return result.error ?? result.response
     }
     if (method === 'DELETE' && id) {

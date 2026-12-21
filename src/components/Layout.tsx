@@ -1,6 +1,7 @@
 import { Outlet } from 'react-router-dom'
 import { Footer } from './Footer'
 import { Header } from './Header'
+import { LiveChat } from './LiveChat'
 import { ScrollToTop } from './ScrollToTop'
 import { Seo } from './Seo'
 
@@ -20,6 +21,7 @@ export function Layout() {
         <Outlet />
       </main>
       <Footer />
+      <LiveChat />
     </div>
   )
 }
