@@ -1760,23 +1760,59 @@ const investmentPayload = (body) => ({
   updated_at: new Date().toISOString(),
 })
 
-const transactionPayload = (body) => ({
-  member_email: String(body?.memberEmail ?? '').trim().toLowerCase(),
-  name: String(body?.name ?? '').trim(),
-  datetime: body?.dateTime ? new Date(body.dateTime).toISOString() : new Date().toISOString(),
-  type: ['debit', 'credit'].includes(body?.type) ? body.type : 'debit',
-  status: ['successful', 'pending', 'failed'].includes(body?.status) ? body.status : 'successful',
-  amount: Number.isFinite(Number(body?.amount)) ? Number(body.amount) : 0,
-  category: String(body?.category ?? '').trim() || 'General',
-  affects_balance: body?.affectsBalance !== false,
-  funding_source: String(body?.fundingSource ?? '').trim(),
-  transfer_type: ['domestic', 'international'].includes(body?.transferType) ? body.transferType : '',
-  bank_name: String(body?.bankName ?? '').trim(),
-  routing_number: String(body?.routingNumber ?? '').trim(),
-  swift_code: String(body?.swiftCode ?? '').trim().toUpperCase(),
-  intermediary_swift_code: String(body?.intermediarySwiftCode ?? '').trim().toUpperCase(),
-  account_number: String(body?.accountNumber ?? '').trim(),
-})
+const TRANSFER_DETAIL_COLUMNS = ['transfer_type', 'bank_name', 'routing_number', 'swift_code', 'intermediary_swift_code', 'account_number']
+
+const stripTransferDetailColumns = (payload) => {
+  const rest = { ...payload }
+  for (const column of TRANSFER_DETAIL_COLUMNS) delete rest[column]
+  return rest
+}
+
+const transactionPayload = (body) => {
+  const payload = {
+    member_email: String(body?.memberEmail ?? '').trim().toLowerCase(),
+    name: String(body?.name ?? '').trim(),
+    datetime: body?.dateTime ? new Date(body.dateTime).toISOString() : new Date().toISOString(),
+    type: ['debit', 'credit'].includes(body?.type) ? body.type : 'debit',
+    status: ['successful', 'pending', 'failed'].includes(body?.status) ? body.status : 'successful',
+    amount: Number.isFinite(Number(body?.amount)) ? Number(body.amount) : 0,
+    category: String(body?.category ?? '').trim() || 'General',
+    affects_balance: body?.affectsBalance !== false,
+    funding_source: String(body?.fundingSource ?? '').trim(),
+  }
+  const transferType = ['domestic', 'international'].includes(body?.transferType) ? body.transferType : ''
+  if (transferType) {
+    payload.transfer_type = transferType
+    payload.bank_name = String(body?.bankName ?? '').trim()
+    payload.routing_number = String(body?.routingNumber ?? '').trim()
+    payload.swift_code = String(body?.swiftCode ?? '').trim().toUpperCase()
+    payload.intermediary_swift_code = String(body?.intermediarySwiftCode ?? '').trim().toUpperCase()
+    payload.account_number = String(body?.accountNumber ?? '').trim()
+  }
+  return payload
+}
+
+const createTransaction = async (supabase, payload) => {
+  const notConfigured = requireBackend(supabase)
+  if (notConfigured) return notConfigured
+  let { data, error } = await supabase.from('transactions').insert(payload).select()
+  if (error && isMissingTransferSchemaError(error.message)) {
+    ;({ data, error } = await supabase.from('transactions').insert(stripTransferDetailColumns(payload)).select())
+  }
+  if (error) return json(400, { error: error.message })
+  return json(200, (data ?? [])[0])
+}
+
+const updateTransaction = async (supabase, id, payload) => {
+  const notConfigured = requireBackend(supabase)
+  if (notConfigured) return notConfigured
+  let { data, error } = await supabase.from('transactions').update(payload).eq('id', id).select()
+  if (error && isMissingTransferSchemaError(error.message)) {
+    ;({ data, error } = await supabase.from('transactions').update(stripTransferDetailColumns(payload)).eq('id', id).select())
+  }
+  if (error) return json(400, { error: error.message })
+  return json(200, (data ?? [])[0])
+}
 
 const cardUpdatePayload = (body) => {
   const payload = {}
@@ -1947,7 +1983,9 @@ async function handleApi(request, env, url, ctx) {
 
     if (method === 'GET' && !id) return list(supabase, table, mapper, orderBy[resource])
     if (method === 'POST' && !id) {
-      const response = await create(supabase, table, createPayloadFn(body))
+      const response = resource === 'transactions'
+        ? await createTransaction(supabase, createPayloadFn(body))
+        : await create(supabase, table, createPayloadFn(body))
       if (resource === 'transactions' && response.status === 200) {
         const created = await response.clone().json().catch(() => null)
         if (created && String(created.status ?? '').toLowerCase() === 'successful') {
@@ -1970,7 +2008,9 @@ async function handleApi(request, env, url, ctx) {
         const { data: before } = await supabase.from('transactions').select('status').eq('id', id).maybeSingle()
         previousStatus = before?.status ?? null
       }
-      const response = await update(supabase, table, id, payloadFn(body))
+      const response = resource === 'transactions'
+        ? await updateTransaction(supabase, id, payloadFn(body))
+        : await update(supabase, table, id, payloadFn(body))
       if (resource === 'transactions' && response.status === 200) {
         const updated = await response.clone().json().catch(() => null)
         if (updated) {
