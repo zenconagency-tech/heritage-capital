@@ -26,6 +26,17 @@ const accountTypeLabels: Record<MemberRecord['accountType'], string> = {
   investment: 'Investment',
 }
 
+const MAX_KYC_BYTES = 2 * 1024 * 1024
+
+function readFileAsDataUrl(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onload = () => resolve(String(reader.result ?? ''))
+    reader.onerror = () => reject(new Error('file_read_failed'))
+    reader.readAsDataURL(file)
+  })
+}
+
 export function AdminMembers() {
   const [members, setMembers] = useState<MemberRecord[]>([])
   const [loading, setLoading] = useState(true)
@@ -86,6 +97,25 @@ export function AdminMembers() {
     if (!window.confirm(`Delete ${member.email}?`)) return
     await deleteMember(member.id)
     await load()
+  }
+
+  async function replaceDocument(kind: 'id' | 'proof', file: File | undefined) {
+    if (!form || !file) return
+    if (file.size > MAX_KYC_BYTES) {
+      setError('Each uploaded file must be 2MB or smaller.')
+      return
+    }
+    try {
+      const data = await readFileAsDataUrl(file)
+      setError(null)
+      if (kind === 'id') {
+        setForm({ ...form, idDocumentName: file.name, idDocumentData: data })
+      } else {
+        setForm({ ...form, proofOfAddressName: file.name, proofOfAddressData: data })
+      }
+    } catch {
+      setError('We could not read the selected file. Please try again.')
+    }
   }
 
   return (
@@ -226,26 +256,92 @@ export function AdminMembers() {
             <Field label="Address">
               <textarea className="input-field min-h-20 resize-y" value={form.address ?? ''} onChange={(e) => setForm({ ...form, address: e.target.value })} />
             </Field>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field label="Status">
+                <select
+                  className="input-field"
+                  value={form.status}
+                  onChange={(e) => setForm({ ...form, status: e.target.value as MemberRecord['status'] })}
+                >
+                  <option value="pending">Pending</option>
+                  <option value="approved">Approved</option>
+                  <option value="rejected">Rejected</option>
+                </select>
+              </Field>
+              <Field label="Account type">
+                <select
+                  className="input-field"
+                  value={form.accountType}
+                  onChange={(e) => setForm({ ...form, accountType: e.target.value as MemberRecord['accountType'] })}
+                >
+                  {(Object.keys(accountTypeLabels) as MemberRecord['accountType'][]).map((type) => (
+                    <option key={type} value={type}>
+                      {accountTypeLabels[type]}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+            </div>
             <div className="grid gap-3 sm:grid-cols-2">
               <div className="rounded-2xl border border-brand-100 bg-brand-50/40 p-4">
                 <p className="text-xs font-semibold uppercase tracking-[0.14em] text-brand-500">ID card</p>
                 {form.idDocumentData ? (
-                  <a className="mt-2 inline-block text-sm font-semibold text-brand-800 underline" href={form.idDocumentData} target="_blank" rel="noreferrer">
+                  <a className="mt-2 inline-block break-all text-sm font-semibold text-brand-800 underline" href={form.idDocumentData} target="_blank" rel="noreferrer">
                     {form.idDocumentName || 'View uploaded ID'}
                   </a>
                 ) : (
                   <p className="mt-2 text-sm text-brand-600">No ID uploaded.</p>
                 )}
+                <div className="mt-3 flex flex-wrap items-center gap-3">
+                  <label className="cursor-pointer text-xs font-semibold text-brand-800 underline">
+                    {form.idDocumentData ? 'Replace ID' : 'Upload ID'}
+                    <input
+                      type="file"
+                      accept="image/*,.pdf"
+                      className="sr-only"
+                      onChange={(e) => void replaceDocument('id', e.target.files?.[0])}
+                    />
+                  </label>
+                  {form.idDocumentData && (
+                    <button
+                      type="button"
+                      className="text-xs font-semibold text-red-700 underline"
+                      onClick={() => setForm({ ...form, idDocumentName: '', idDocumentData: '' })}
+                    >
+                      Remove
+                    </button>
+                  )}
+                </div>
               </div>
               <div className="rounded-2xl border border-brand-100 bg-brand-50/40 p-4">
                 <p className="text-xs font-semibold uppercase tracking-[0.14em] text-brand-500">Proof of address</p>
                 {form.proofOfAddressData ? (
-                  <a className="mt-2 inline-block text-sm font-semibold text-brand-800 underline" href={form.proofOfAddressData} target="_blank" rel="noreferrer">
+                  <a className="mt-2 inline-block break-all text-sm font-semibold text-brand-800 underline" href={form.proofOfAddressData} target="_blank" rel="noreferrer">
                     {form.proofOfAddressName || 'View proof of address'}
                   </a>
                 ) : (
                   <p className="mt-2 text-sm text-brand-600">No proof uploaded.</p>
                 )}
+                <div className="mt-3 flex flex-wrap items-center gap-3">
+                  <label className="cursor-pointer text-xs font-semibold text-brand-800 underline">
+                    {form.proofOfAddressData ? 'Replace proof' : 'Upload proof'}
+                    <input
+                      type="file"
+                      accept="image/*,.pdf"
+                      className="sr-only"
+                      onChange={(e) => void replaceDocument('proof', e.target.files?.[0])}
+                    />
+                  </label>
+                  {form.proofOfAddressData && (
+                    <button
+                      type="button"
+                      className="text-xs font-semibold text-red-700 underline"
+                      onClick={() => setForm({ ...form, proofOfAddressName: '', proofOfAddressData: '' })}
+                    >
+                      Remove
+                    </button>
+                  )}
+                </div>
               </div>
             </div>
             <label className="flex items-center gap-2 text-sm font-semibold text-brand-800">

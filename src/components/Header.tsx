@@ -29,17 +29,17 @@ export function Header() {
   return (
     <header className="sticky top-0 z-50">
       <div className="border-b border-white/10 bg-brand-950/90 text-brand-100 backdrop-blur-xl">
-        <div className="container-page flex h-9 items-center justify-between gap-3 text-[11px] sm:text-xs">
-          <span className="hidden sm:inline">{t('header.tagline')}</span>
-          <div className="flex items-center gap-3 sm:ml-auto">
-            <LanguageSwitcher />
-            <CurrencySwitcher />
-            <span className="flex items-center gap-2">
-              <Phone className="size-3.5 text-gold-300" aria-hidden="true" />
-              <a className="transition-colors hover:text-white" href={contactInfo.phoneHref}>
-                {t('header.support')} {contactInfo.phone}
-              </a>
-            </span>
+        <div className="container-page flex min-h-9 items-center justify-between gap-3 py-1.5 text-[11px] sm:text-xs">
+          <span className="hidden md:inline">{t('header.tagline')}</span>
+          <div className="flex min-w-0 flex-1 items-center justify-between gap-2 sm:justify-end sm:gap-3">
+            <div className="flex shrink-0 items-center gap-2">
+              <LanguageSwitcher />
+              <CurrencySwitcher />
+            </div>
+            <a className="flex min-w-0 items-center gap-1.5 transition-colors hover:text-white sm:gap-2" href={contactInfo.phoneHref}>
+              <Phone className="size-3.5 shrink-0 text-gold-300" aria-hidden="true" />
+              <span className="truncate">{t('header.support')} <span className="hidden sm:inline">{contactInfo.phone}</span></span>
+            </a>
           </div>
         </div>
       </div>

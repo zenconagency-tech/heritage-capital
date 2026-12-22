@@ -148,7 +148,8 @@ export function Home() {
             width={2560}
             height={1434}
             fetchPriority="high"
-            decoding="async"
+            loading="eager"
+            decoding="sync"
             className="h-full w-full object-cover object-center opacity-90 contrast-[1.08] brightness-[1.03] saturate-[1.06]"
           />
         </picture>
@@ -161,17 +162,17 @@ export function Home() {
           aria-hidden="true"
         />
         <div className="hero-grid pointer-events-none absolute inset-0 opacity-70" aria-hidden="true" />
-        <div className="container-page relative grid gap-16 py-20 lg:grid-cols-[1.05fr_0.95fr] lg:items-center lg:py-28">
+        <div className="container-page relative grid gap-12 py-16 sm:py-20 lg:grid-cols-[1.05fr_0.95fr] lg:items-center lg:gap-16 lg:py-28">
           <div>
             <span className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-4 py-2 text-xs font-semibold uppercase tracking-[0.16em] text-gold-200">
               <Sparkles className="size-4" aria-hidden="true" />
               {t('home.badge')}
             </span>
-            <h1 className="mt-7 text-5xl leading-[1.02] font-semibold tracking-tight sm:text-6xl lg:text-[4.25rem]">
+            <h1 className="mt-7 text-4xl leading-[1.04] font-semibold tracking-tight sm:text-5xl lg:text-6xl xl:text-[4.25rem]">
               {t('home.titleA')}{' '}
               <span className="text-gold-300">{t('home.titleB')}</span>
             </h1>
-            <p className="mt-6 max-w-xl text-lg leading-8 text-brand-100">
+            <p className="mt-6 max-w-xl text-base leading-7 text-brand-100 sm:text-lg sm:leading-8">
               {t('home.heroDesc')}
             </p>
             <div className="mt-9 flex flex-wrap gap-3">

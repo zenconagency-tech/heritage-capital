@@ -13,9 +13,9 @@ describe('Heritage Capital interactions', () => {
     const user = userEvent.setup()
     render(<App />)
 
-    await user.click(within(screen.getByRole('banner')).getByRole('link', { name: 'Invest' }))
+    await user.click(within(await screen.findByRole('banner')).getByRole('link', { name: 'Invest' }))
 
-    expect(screen.getByRole('heading', { name: 'Markets, in one clear view.' })).toBeTruthy()
+    expect(await screen.findByRole('heading', { name: 'Markets, in one clear view.' })).toBeTruthy()
 
     await user.click(screen.getByRole('link', { name: /Stocks/ }))
 
@@ -27,7 +27,7 @@ describe('Heritage Capital interactions', () => {
     const user = userEvent.setup()
     render(<App />)
 
-    expect(within(screen.getByRole('banner')).getByRole('link', { name: 'Invest' })).toBeTruthy()
+    expect(within(await screen.findByRole('banner')).getByRole('link', { name: 'Invest' })).toBeTruthy()
 
     await user.selectOptions(screen.getByRole('combobox', { name: 'Language' }), 'es')
 
@@ -42,7 +42,7 @@ describe('Heritage Capital interactions', () => {
     const user = userEvent.setup()
     render(<App />)
 
-    await user.click(within(screen.getByRole('banner')).getByRole('link', { name: 'Currencies' }))
+    await user.click(within(await screen.findByRole('banner')).getByRole('link', { name: 'Currencies' }))
 
     await user.selectOptions(screen.getByRole('combobox', { name: 'Display currency' }), 'EUR')
 
@@ -56,7 +56,7 @@ describe('Heritage Capital interactions', () => {
     const user = userEvent.setup()
     render(<App />)
 
-    const toggle = screen.getByRole('button', { name: 'Open menu' })
+    const toggle = await screen.findByRole('button', { name: 'Open menu' })
     await user.click(toggle)
 
     expect(toggle.getAttribute('aria-expanded')).toBe('true')
@@ -64,14 +64,14 @@ describe('Heritage Capital interactions', () => {
     const mobileNav = screen.getByRole('navigation', { name: 'Mobile navigation' })
     await user.click(within(mobileNav).getByRole('link', { name: 'Sign in' }))
 
-    expect(screen.getByRole('heading', { name: 'Sign in to Heritage Capital.' })).toBeTruthy()
+    expect(await screen.findByRole('heading', { name: 'Sign in to Heritage Capital.' })).toBeTruthy()
   })
 
   it('refreshes market quotes', async () => {
     const user = userEvent.setup()
     render(<App />)
 
-    await user.click(within(screen.getByRole('banner')).getByRole('link', { name: 'Invest' }))
+    await user.click(within(await screen.findByRole('banner')).getByRole('link', { name: 'Invest' }))
 
     await user.click(screen.getByRole('button', { name: 'Refresh' }))
 
@@ -82,9 +82,9 @@ describe('Heritage Capital interactions', () => {
     const user = userEvent.setup()
     render(<App />)
 
-    await user.click(within(screen.getByRole('contentinfo')).getByRole('link', { name: 'Disclosures' }))
+    await user.click(within(await screen.findByRole('contentinfo')).getByRole('link', { name: 'Disclosures' }))
 
-    expect(screen.getByRole('heading', { name: /Disclosures/ })).toBeTruthy()
+    expect(await screen.findByRole('heading', { name: /Disclosures/ })).toBeTruthy()
   })
 
   it('submits the contact form and shows a success message', async () => {
@@ -97,9 +97,9 @@ describe('Heritage Capital interactions', () => {
     vi.stubGlobal('fetch', fetchMock)
     render(<App />)
 
-    await user.click(within(screen.getByRole('banner')).getByRole('link', { name: 'Contact' }))
+    await user.click(within(await screen.findByRole('banner')).getByRole('link', { name: 'Contact' }))
 
-    await user.type(screen.getByLabelText('Full name'), 'Ada Lovelace')
+    await user.type(await screen.findByLabelText('Full name'), 'Ada Lovelace')
     await user.type(screen.getByLabelText('Email address'), 'ada@example.com')
     await user.selectOptions(screen.getByLabelText('What can we help with?'), 'personal')
     await user.type(screen.getByLabelText('Message'), 'I would like to open a savings account.')
@@ -122,9 +122,9 @@ describe('Heritage Capital interactions', () => {
     vi.stubGlobal('fetch', fetchMock)
     render(<App />)
 
-    await user.click(within(screen.getByRole('banner')).getByRole('link', { name: 'Contact' }))
+    await user.click(within(await screen.findByRole('banner')).getByRole('link', { name: 'Contact' }))
 
-    await user.type(screen.getByLabelText('Full name'), 'Ada Lovelace')
+    await user.type(await screen.findByLabelText('Full name'), 'Ada Lovelace')
     await user.type(screen.getByLabelText('Email address'), 'ada@example.com')
     await user.selectOptions(screen.getByLabelText('What can we help with?'), 'personal')
     await user.type(screen.getByLabelText('Message'), 'I would like to open a savings account.')
@@ -802,9 +802,9 @@ describe('Heritage Capital interactions', () => {
     vi.stubGlobal('fetch', fetchMock)
     render(<App />)
 
-    await user.click(within(screen.getByRole('banner')).getByRole('link', { name: 'Sign in' }))
+    await user.click(within(await screen.findByRole('banner')).getByRole('link', { name: 'Sign in' }))
 
-    await user.type(screen.getByLabelText('Email address'), 'member@example.com')
+    await user.type(await screen.findByLabelText('Email address'), 'member@example.com')
     await user.type(screen.getByLabelText('Password'), 'password123')
     await user.click(screen.getByRole('button', { name: 'Sign in' }))
 

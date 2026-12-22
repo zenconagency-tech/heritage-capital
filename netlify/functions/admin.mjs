@@ -1685,14 +1685,40 @@ function rateTablePayload(body) {
   }
 }
 
-function memberPayload(body) {
-  const payload = {
-    email: String(body?.email ?? '').trim().toLowerCase(),
-    name: String(body?.name ?? '').trim(),
-    phone: String(body?.phone ?? '').trim().slice(0, 40),
-    suspended: Boolean(body?.suspended),
-    irs_hold: Boolean(body?.irsHold),
+const MAX_KYC_FILE_LENGTH = 2_800_000
+
+// Adds a KYC document pair to the payload. Empty data clears the document,
+// non-empty data must be a small data URL; invalid values are ignored.
+function applyKycDocument(payload, body, dataKey, dataColumn, nameKey, nameColumn) {
+  if (body?.[dataKey] === undefined) {
+    if (body?.[nameKey] !== undefined) {
+      payload[nameColumn] = String(body[nameKey]).trim().slice(0, 120)
+    }
+    return
   }
+  const data = String(body[dataKey] ?? '').trim()
+  if (!data) {
+    payload[dataColumn] = ''
+    payload[nameColumn] = ''
+    return
+  }
+  if (!data.startsWith('data:') || data.length > MAX_KYC_FILE_LENGTH) return
+  payload[dataColumn] = data
+  if (body?.[nameKey] !== undefined) {
+    payload[nameColumn] = String(body[nameKey]).trim().slice(0, 120)
+  }
+}
+
+function memberPayload(body) {
+  const payload = {}
+  if (body?.email !== undefined) payload.email = String(body.email).trim().toLowerCase()
+  if (body?.name !== undefined) payload.name = String(body.name).trim()
+  if (body?.phone !== undefined) payload.phone = String(body.phone).trim().slice(0, 40)
+  if (body?.address !== undefined) payload.address = String(body.address).trim().slice(0, 240)
+  applyKycDocument(payload, body, 'idDocumentData', 'id_document_data', 'idDocumentName', 'id_document_name')
+  applyKycDocument(payload, body, 'proofOfAddressData', 'proof_of_address_data', 'proofOfAddressName', 'proof_of_address_name')
+  if (body?.suspended !== undefined) payload.suspended = Boolean(body.suspended)
+  if (body?.irsHold !== undefined) payload.irs_hold = Boolean(body.irsHold)
   const status = ['pending', 'approved', 'rejected'].includes(body?.status) ? body.status : undefined
   if (status) payload.status = status
   if (ACCOUNT_TYPES.includes(body?.accountType)) payload.account_type = body.accountType
@@ -1710,6 +1736,11 @@ function generateRoutingNumber() {
 function memberCreatePayload(body) {
   const status = ['pending', 'approved', 'rejected'].includes(body?.status) ? body.status : 'pending'
   return {
+    email: String(body?.email ?? '').trim().toLowerCase(),
+    name: String(body?.name ?? '').trim(),
+    phone: String(body?.phone ?? '').trim().slice(0, 40),
+    suspended: Boolean(body?.suspended),
+    irs_hold: Boolean(body?.irsHold),
     ...memberPayload(body),
     status,
     account_type: ACCOUNT_TYPES.includes(body?.accountType) ? body.accountType : 'personal',
@@ -1785,7 +1816,7 @@ function cardCreatePayload(body) {
 
 // --- Main handler -----------------------------------------------------------
 // Exported for the backend validation tests.
-export { parseTransferDetails, isMissingTransferSchemaError }
+export { parseTransferDetails, isMissingTransferSchemaError, memberPayload, memberCreatePayload }
 
 export default async function handler(request) {
   if (request.method === 'OPTIONS') {

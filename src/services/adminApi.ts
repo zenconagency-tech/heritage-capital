@@ -228,7 +228,7 @@ export async function listMembers() {
   return request<MemberRecord[]>('/api/admin/members')
 }
 
-export async function createMember(payload: { email: string; name: string }) {
+export async function createMember(payload: Partial<Omit<MemberRecord, 'id'>> & { email: string; name: string }) {
   return request<MemberRecord>('/api/admin/members', {
     method: 'POST',
     body: JSON.stringify(payload),
