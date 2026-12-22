@@ -52,12 +52,19 @@ function toRateRow(row: { product: string; rate: string; term: string; type: str
   return { product: row.product, rate: row.rate, term: row.term, type: row.type }
 }
 
+const legacyContactEmails = new Set([
+  'hello@heritagecapital.example',
+  'support@heritagecapital.example',
+  'support@heritagecapital.com',
+])
+
 function toContactInfo(content: ContentPayload['content']): ContactInfo {
   if (!content) return defaultContactInfo
+  const storedEmail = String(content.email ?? '').trim().toLowerCase()
   return {
     phone: content.phone || defaultContactInfo.phone,
     phoneHref: content.phoneHref || defaultContactInfo.phoneHref,
-    email: content.email || defaultContactInfo.email,
+    email: !storedEmail || legacyContactEmails.has(storedEmail) ? defaultContactInfo.email : content.email,
     address: content.address || defaultContactInfo.address,
     hours: content.hours || defaultContactInfo.hours,
     routing: content.routing || defaultContactInfo.routing,

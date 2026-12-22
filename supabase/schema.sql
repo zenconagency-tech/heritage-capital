@@ -13,7 +13,7 @@ create table if not exists site_content (
   id integer primary key default 1 check (id = 1),
   phone text not null default '+1 (800) HERITAGE',
   phone_href text not null default 'tel:+180043744823',
-  email text not null default 'hello@heritagecapital.example',
+  email text not null default 'support@heritagecapital.live',
   address text not null default '1401 Walnut Street, Suite 400, Boulder, CO 80302',
   hours text not null default 'Mon–Fri, 9:00 AM–5:00 PM MT',
   routing text not null default 'Provided securely at account opening',

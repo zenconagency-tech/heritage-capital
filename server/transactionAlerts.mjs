@@ -58,7 +58,7 @@ export function buildTransactionAlert({ transaction, member, brand = {} }) {
   if (!tx) return null
 
   const brandName = trim(brand.name ?? 'Heritage Capital', 80)
-  const supportEmail = trim(brand.supportEmail ?? 'support@heritagecapital.example', 160)
+  const supportEmail = trim(brand.supportEmail ?? 'support@heritagecapital.live', 160)
   const appUrl = trim(brand.appUrl ?? 'https://heritage-capital.zencon-agency.workers.dev', 200)
   const recipientName = trim(member?.name ?? member?.fullName ?? 'there', 120) || 'there'
   const recipientEmail = String(member?.email ?? tx.memberEmail ?? '').trim().toLowerCase()

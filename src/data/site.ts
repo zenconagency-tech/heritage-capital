@@ -458,7 +458,7 @@ export const faqs: FaqItem[] = [
 export const contactInfo = {
   phone: '+1 (800) HERITAGE',
   phoneHref: 'tel:+180043744823',
-  email: 'hello@heritagecapital.example',
+  email: 'support@heritagecapital.live',
   address: '1401 Walnut Street, Suite 400, Boulder, CO 80302',
   hours: 'Mon–Fri, 9:00 AM–5:00 PM MT',
   routing: 'Provided securely at account opening',

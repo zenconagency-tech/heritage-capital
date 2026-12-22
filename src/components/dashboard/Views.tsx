@@ -1219,7 +1219,7 @@ export function SupportView() {
       <div className="grid gap-4 sm:grid-cols-3">
         {[
           { label: 'Live chat', desc: 'Average wait under 1 min', icon: MessageCircle, action: () => setChatOpen(true) },
-          { label: 'Email us', desc: 'support@heritagecapital.com', icon: Mail, action: () => { window.location.href = 'mailto:support@heritagecapital.com' } },
+          { label: 'Email us', desc: 'support@heritagecapital.live', icon: Mail, action: () => { window.location.href = 'mailto:support@heritagecapital.live' } },
           { label: 'Call us', desc: '+1 (800) 555-0142', icon: Phone, action: () => { window.location.href = 'tel:+18005550142' } },
         ].map((item) => (
           <button

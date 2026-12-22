@@ -1828,7 +1828,7 @@ const resolveAlertMember = async (supabase, email) => {
 
 const brandForEnv = (env) => ({
   name: env.BRAND_NAME || 'Heritage Capital',
-  supportEmail: env.ALERT_SUPPORT_EMAIL || env.CONTACT_TO_EMAIL || 'support@heritagecapital.example',
+  supportEmail: env.ALERT_SUPPORT_EMAIL || env.CONTACT_TO_EMAIL || 'support@heritagecapital.live',
   appUrl: env.APP_BASE_URL || env.VITE_SITE_URL || 'https://heritage-capital.zencon-agency.workers.dev',
 })
 

@@ -41,7 +41,7 @@ async function resolveAlertMember(email) {
 
 const brandForEnv = () => ({
   name: process.env.BRAND_NAME || 'Heritage Capital',
-  supportEmail: process.env.ALERT_SUPPORT_EMAIL || process.env.CONTACT_TO_EMAIL || 'support@heritagecapital.example',
+  supportEmail: process.env.ALERT_SUPPORT_EMAIL || process.env.CONTACT_TO_EMAIL || 'support@heritagecapital.live',
   appUrl: process.env.APP_BASE_URL || process.env.URL || 'https://heritage-capital.zencon-agency.workers.dev',
 })
 
